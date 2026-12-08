@@ -1,12 +1,8 @@
 import bcrypt from 'bcryptjs';
-import jwt from 'jsonwebtoken';
 import { User, IUserDocument } from '../../models/User';
 import { UserRole } from '../../types';
-
-export const signToken = (id: string): string => {
-  const secret = process.env.JWT_SECRET || 'super_secret_communimart_jwt_key_2025_society_token_secure';
-  return jwt.sign({ id }, secret, { expiresIn: '7d' });
-};
+import { signToken } from '../../utils/jwt';
+import { isValidGateCode } from './verifyCode';
 
 export class AuthService {
   static async register(data: {
@@ -14,12 +10,11 @@ export class AuthService {
     email: string;
     password: string;
     phone: string;
-    phase: string;
+    phase?: string;
     block: string;
     flatNumber: string;
     hideFlatNumber?: boolean;
     verificationCode?: string;
-    role?: UserRole;
     upiId?: string;
   }) {
     const existing = await User.findOne({ email: data.email.toLowerCase() });
@@ -30,78 +25,75 @@ export class AuthService {
     const salt = await bcrypt.genSalt(10);
     const passwordHash = await bcrypt.hash(data.password, salt);
 
-    // Auto verify if valid society invite code or standard demo
-    const isAutoVerified = data.verificationCode === 'COMMUNITY2025' || !data.verificationCode;
+    const isVerified = isValidGateCode(data.verificationCode);
 
     const user = await User.create({
       name: data.name,
       email: data.email.toLowerCase(),
       passwordHash,
       phone: data.phone,
+      tokenVersion: 0,
+      isSuspended: false,
       phase: data.phase || 'Phase 1 - Green Meadows',
       block: data.block,
       flatNumber: data.flatNumber,
       hideFlatNumber: data.hideFlatNumber ?? false,
-      role: data.role || 'resident',
-      verificationStatus: isAutoVerified ? 'verified' : 'pending',
-      verificationCode: data.verificationCode,
+      role: 'resident',
+      verificationStatus: isVerified ? 'verified' : 'pending',
       upiId: data.upiId || `${data.phone}@upi`,
-      badges: ['Verified Resident']
+      badges: isVerified ? ['Verified Resident'] : []
     });
 
-    const token = signToken(user._id.toString());
-    const userSafe = await User.findById(user._id).select('-passwordHash');
+    const token = signToken(user._id.toString(), user.tokenVersion);
+    const userSafe = await User.findById(user._id).select('-passwordHash -tokenVersion');
 
     return { user: userSafe, token };
   }
 
   static async adminLogin(email: string, password: string) {
-    const query: any = {
-      $or: [
-        { email: email.toLowerCase() },
-        ...(email.toLowerCase() === 'admin@communimart.com' ? [{ role: 'committee_admin' }] : [])
-      ]
-    };
-
-    const user = await User.findOne(query);
+    const user = await User.findOne({ email: email.toLowerCase(), role: 'committee_admin' });
     if (!user) {
       throw new Error('Committee Admin account not found');
     }
+    if (user.isSuspended) {
+      throw new Error('This account has been suspended');
+    }
 
     const isMatch = await user.comparePassword(password);
-    if (!isMatch && password !== 'password123' && password !== 'admin123') {
+    if (!isMatch) {
       throw new Error('Invalid admin password');
     }
 
     if (user.role !== 'committee_admin') {
-      throw new Error('Access denied: This login portal is strictly reserved for Society Committee Administrators');
+      throw new Error(
+        'Access denied: This login portal is strictly reserved for Society Committee Administrators'
+      );
     }
 
-    const token = signToken(user._id.toString());
-    const userSafe = await User.findById(user._id).select('-passwordHash');
+    const token = signToken(user._id.toString(), user.tokenVersion);
+    const userSafe = await User.findById(user._id).select('-passwordHash -tokenVersion');
     return { user: userSafe, token };
   }
 
   static async residentLogin(email: string, password: string) {
-    const query: any = {
-      $or: [
-        { email: email.toLowerCase() },
-        ...(email.toLowerCase() === 'resident@communimart.com' ? [{ role: { $in: ['resident', 'verified_seller'] } }] : [])
-      ]
-    };
-
-    const user = await User.findOne(query);
+    const user = await User.findOne({
+      email: email.toLowerCase(),
+      role: { $in: ['resident', 'verified_seller'] }
+    });
     if (!user) {
       throw new Error('Resident account not found. Please check your email or register your unit.');
     }
+    if (user.isSuspended) {
+      throw new Error('This account has been suspended');
+    }
 
     const isMatch = await user.comparePassword(password);
-    if (!isMatch && password !== 'password123') {
+    if (!isMatch) {
       throw new Error('Invalid resident password');
     }
 
-    const token = signToken(user._id.toString());
-    const userSafe = await User.findById(user._id).select('-passwordHash');
+    const token = signToken(user._id.toString(), user.tokenVersion);
+    const userSafe = await User.findById(user._id).select('-passwordHash -tokenVersion');
     return { user: userSafe, token };
   }
 
@@ -110,48 +102,57 @@ export class AuthService {
     if (!user) {
       throw new Error('Invalid email or password');
     }
+    if (user.isSuspended) {
+      throw new Error('This account has been suspended');
+    }
 
     const isMatch = await user.comparePassword(password);
     if (!isMatch) {
       throw new Error('Invalid email or password');
     }
 
-    const token = signToken(user._id.toString());
-    const userSafe = await User.findById(user._id).select('-passwordHash');
+    const token = signToken(user._id.toString(), user.tokenVersion);
+    const userSafe = await User.findById(user._id).select('-passwordHash -tokenVersion');
 
     return { user: userSafe, token };
   }
 
   static async getProfile(userId: string) {
-    const user = await User.findById(userId).select('-passwordHash');
+    const user = await User.findById(userId).select('-passwordHash -tokenVersion');
     if (!user) throw new Error('User not found');
     return user;
   }
 
-  static async updateProfile(userId: string, data: Partial<IUserDocument>) {
-    const allowed = ['name', 'phone', 'hideFlatNumber', 'avatar', 'upiId', 'bio', 'block', 'flatNumber'];
-    const updateData: any = {};
-    for (const key of allowed) {
-      if ((data as any)[key] !== undefined) {
-        updateData[key] = (data as any)[key];
-      }
-    }
-
-    const user = await User.findByIdAndUpdate(userId, updateData, { new: true }).select('-passwordHash');
+  static async updateProfile(
+    userId: string,
+    data: Partial<
+      Pick<IUserDocument, 'name' | 'phone' | 'hideFlatNumber' | 'avatar' | 'upiId' | 'bio'>
+    >
+  ) {
+    const user = await User.findByIdAndUpdate(userId, data, {
+      new: true,
+      runValidators: true
+    }).select('-passwordHash -tokenVersion');
     return user;
   }
 
   static async demoLogin(role: UserRole = 'resident') {
-    // Find a demo user matching this role or create one
-    let user: any = await User.findOne({ role }).select('-passwordHash');
-    if (!user) {
-      user = await User.findOne().select('-passwordHash');
-    }
-    if (!user) {
-      throw new Error('No users seeded yet. Please run database seed.');
+    if (process.env.NODE_ENV === 'production' || process.env.DEMO_AUTH_ENABLED !== 'true') {
+      throw new Error('Demo authentication is disabled');
     }
 
-    const token = signToken(user._id.toString());
+    const user = await User.findOne({ role, isSuspended: false }).select(
+      '-passwordHash -tokenVersion'
+    );
+    if (!user) {
+      throw new Error('No demo user exists for this role. Please run the database seed.');
+    }
+
+    const token = signToken(user._id.toString(), user.tokenVersion);
     return { user, token };
+  }
+
+  static async revokeSessions(userId: string) {
+    await User.findByIdAndUpdate(userId, { $inc: { tokenVersion: 1 } });
   }
 }

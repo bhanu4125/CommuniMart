@@ -2,21 +2,26 @@ name: CommuniMart CI
 
 on:
   push:
-    branches: [ main ]
+    branches: [main, 'feature/**']
   pull_request:
-    branches: [ main ]
+    branches: [main]
 
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - name: Use Node.js 20.x
         uses: actions/setup-node@v4
         with:
           node-version: 20.x
           cache: 'npm'
-      - run: npm install
+      - run: npm ci
       - run: npm install --prefix server
       - run: npm install --prefix client
+      - run: npm run lint
+      - run: npm run format:check
+      - run: npm --prefix server test
       - run: npm run build

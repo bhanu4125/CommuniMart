@@ -1,17 +1,17 @@
 import React, { useState, useEffect } from 'react';
-import { 
-  ShieldAlert, 
-  Users, 
-  ShoppingBag, 
-  Leaf, 
-  IndianRupee, 
-  CheckCircle2, 
-  XCircle, 
-  Award, 
-  Building, 
-  UserCheck, 
-  Trash2, 
-  Eye, 
+import {
+  ShieldAlert,
+  Users,
+  ShoppingBag,
+  Leaf,
+  IndianRupee,
+  CheckCircle2,
+  XCircle,
+  Award,
+  Building,
+  UserCheck,
+  Trash2,
+  Eye,
   SlidersHorizontal,
   Flame,
   BellRing
@@ -85,8 +85,24 @@ export const AdminDashboardPage: React.FC = () => {
     }
   };
 
+  const handleToggleSuspension = async (resident: IUser) => {
+    const shouldSuspend = !resident.isSuspended;
+    const action = shouldSuspend ? 'suspend' : 'restore';
+    if (!window.confirm(`Are you sure you want to ${action} ${resident.name}'s account?`)) return;
+    try {
+      await adminAPI.updateResident(resident._id, { isSuspended: shouldSuspend });
+      toast.success(
+        shouldSuspend ? 'Resident suspended and sessions revoked' : 'Resident access restored'
+      );
+      loadDashboard();
+    } catch (err) {
+      toast.error(`Failed to ${action} resident`);
+    }
+  };
+
   const handleDeleteListingAdmin = async (productId: string) => {
-    if (!window.confirm('Committee Moderation: Are you sure you want to remove this listing?')) return;
+    if (!window.confirm('Committee Moderation: Are you sure you want to remove this listing?'))
+      return;
     try {
       await productsAPI.delete(productId);
       sounds.playPop();
@@ -116,7 +132,8 @@ export const AdminDashboardPage: React.FC = () => {
               Society Committee Executive Dashboard
             </h1>
             <p className="text-xs sm:text-sm text-amber-100/80 max-w-xl mt-1">
-              Verify unit onboarding, manage resident seller credentials, oversee active community exchanges, and monitor sustainability impact.
+              Verify unit onboarding, manage resident seller credentials, oversee active community
+              exchanges, and monitor sustainability impact.
             </p>
           </div>
 
@@ -186,9 +203,7 @@ export const AdminDashboardPage: React.FC = () => {
             <p className="text-2xl font-black text-zinc-900 dark:text-zinc-100">
               ~{stats?.wasteDivertedKg || 0} kg
             </p>
-            <p className="text-[10px] text-lime-600 font-bold">
-              Circular Society Economy
-            </p>
+            <p className="text-[10px] text-lime-600 font-bold">Circular Society Economy</p>
           </div>
         </div>
       </div>
@@ -274,11 +289,17 @@ export const AdminDashboardPage: React.FC = () => {
               </thead>
               <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800">
                 {filteredResidents.map((r) => (
-                  <tr key={r._id} className="hover:bg-zinc-50/60 dark:hover:bg-zinc-800/30 transition">
+                  <tr
+                    key={r._id}
+                    className="hover:bg-zinc-50/60 dark:hover:bg-zinc-800/30 transition"
+                  >
                     <td className="py-3 px-4">
                       <div className="flex items-center space-x-2.5">
                         <img
-                          src={r.avatar || 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=100'}
+                          src={
+                            r.avatar ||
+                            'https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=100'
+                          }
                           alt=""
                           className="w-8 h-8 rounded-full object-cover"
                         />
@@ -295,25 +316,29 @@ export const AdminDashboardPage: React.FC = () => {
                     </td>
 
                     <td className="py-3 px-4">
-                      <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                        r.role === 'committee_admin'
-                          ? 'bg-amber-100 dark:bg-amber-950 text-amber-800 dark:text-amber-300'
-                          : r.role === 'verified_seller'
-                          ? 'bg-teal-100 dark:bg-teal-950 text-teal-800 dark:text-teal-300'
-                          : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300'
-                      }`}>
+                      <span
+                        className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                          r.role === 'committee_admin'
+                            ? 'bg-amber-100 dark:bg-amber-950 text-amber-800 dark:text-amber-300'
+                            : r.role === 'verified_seller'
+                              ? 'bg-teal-100 dark:bg-teal-950 text-teal-800 dark:text-teal-300'
+                              : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300'
+                        }`}
+                      >
                         {r.role}
                       </span>
                     </td>
 
                     <td className="py-3 px-4">
-                      <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                        r.verificationStatus === 'verified'
-                          ? 'bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300'
-                          : r.verificationStatus === 'pending'
-                          ? 'bg-amber-100 dark:bg-amber-950 text-amber-800 dark:text-amber-300 animate-pulse'
-                          : 'bg-rose-100 dark:bg-rose-950 text-rose-800 dark:text-rose-300'
-                      }`}>
+                      <span
+                        className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                          r.verificationStatus === 'verified'
+                            ? 'bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300'
+                            : r.verificationStatus === 'pending'
+                              ? 'bg-amber-100 dark:bg-amber-950 text-amber-800 dark:text-amber-300 animate-pulse'
+                              : 'bg-rose-100 dark:bg-rose-950 text-rose-800 dark:text-rose-300'
+                        }`}
+                      >
                         {r.verificationStatus}
                       </span>
                     </td>
@@ -348,6 +373,18 @@ export const AdminDashboardPage: React.FC = () => {
                             Make Seller
                           </button>
                         )}
+                        {r.role !== 'committee_admin' && (
+                          <button
+                            onClick={() => handleToggleSuspension(r)}
+                            className={`px-2.5 py-1 rounded-lg border text-[11px] font-semibold transition ${
+                              r.isSuspended
+                                ? 'border-teal-300 text-teal-700 hover:bg-teal-50'
+                                : 'border-rose-300 text-rose-600 hover:bg-rose-50'
+                            }`}
+                          >
+                            {r.isSuspended ? 'Restore' : 'Suspend'}
+                          </button>
+                        )}
                       </div>
                     </td>
                   </tr>
@@ -362,7 +399,10 @@ export const AdminDashboardPage: React.FC = () => {
           <div className="p-5">
             <div className="divide-y divide-zinc-100 dark:divide-zinc-800">
               {allListings.map((prod) => (
-                <div key={prod._id} className="py-3.5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+                <div
+                  key={prod._id}
+                  className="py-3.5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3"
+                >
                   <div className="flex items-center space-x-3">
                     <img
                       src={prod.images[0]}
@@ -374,10 +414,12 @@ export const AdminDashboardPage: React.FC = () => {
                         {prod.title}
                       </h4>
                       <p className="text-[11px] text-zinc-500">
-                        Posted by: <strong>{prod.seller?.name}</strong> ({prod.block}) • Category: {prod.category}
+                        Posted by: <strong>{prod.seller?.name}</strong> ({prod.block}) • Category:{' '}
+                        {prod.category}
                       </p>
                       <p className="text-[10px] text-teal-600 font-semibold mt-0.5">
-                        {prod.listingMode === 'giveaway' ? '₹0 Free' : formatINR(prod.price)} • Status: {prod.available ? 'Available' : 'Reserved / Completed'}
+                        {prod.listingMode === 'giveaway' ? '₹0 Free' : formatINR(prod.price)} •
+                        Status: {prod.available ? 'Available' : 'Reserved / Completed'}
                       </p>
                     </div>
                   </div>
@@ -419,4 +461,3 @@ export const AdminDashboardPage: React.FC = () => {
     </div>
   );
 };
-

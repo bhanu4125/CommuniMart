@@ -1,17 +1,35 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, lazy, Suspense } from 'react';
 import { Navbar } from './components/Navbar';
 import { BottomNav } from './components/BottomNav';
 import { CreateListingModal } from './components/CreateListingModal';
-import { MarketplacePage } from './pages/MarketplacePage';
-import { NoticesPage } from './pages/NoticesPage';
-import { OrdersPage } from './pages/OrdersPage';
-import { MessagesPage } from './pages/MessagesPage';
-import { ResidentDashboardPage } from './pages/ResidentDashboardPage';
-import { AdminDashboardPage } from './pages/AdminDashboardPage';
-import { AuthPage } from './pages/AuthPage';
 import { useAuthStore } from './stores/useAuthStore';
 import { SocketProvider } from './context/SocketContext';
 import { Toaster } from 'sonner';
+import { LoadingSpinner } from './components/LoadingSpinner';
+
+const MarketplacePage = lazy(() =>
+  import('./pages/MarketplacePage').then((module) => ({ default: module.MarketplacePage }))
+);
+const NoticesPage = lazy(() =>
+  import('./pages/NoticesPage').then((module) => ({ default: module.NoticesPage }))
+);
+const OrdersPage = lazy(() =>
+  import('./pages/OrdersPage').then((module) => ({ default: module.OrdersPage }))
+);
+const MessagesPage = lazy(() =>
+  import('./pages/MessagesPage').then((module) => ({ default: module.MessagesPage }))
+);
+const ResidentDashboardPage = lazy(() =>
+  import('./pages/ResidentDashboardPage').then((module) => ({
+    default: module.ResidentDashboardPage
+  }))
+);
+const AdminDashboardPage = lazy(() =>
+  import('./pages/AdminDashboardPage').then((module) => ({ default: module.AdminDashboardPage }))
+);
+const AuthPage = lazy(() =>
+  import('./pages/AuthPage').then((module) => ({ default: module.AuthPage }))
+);
 
 export const App: React.FC = () => {
   const { init, isLoading, user } = useAuthStore();
@@ -39,17 +57,19 @@ export const App: React.FC = () => {
 
   if (!user || isAuthModalOpen) {
     return (
-      <AuthPage
-        onSuccess={(portal) => {
-          setIsAuthModalOpen(false);
-          if (portal === 'admin') {
-            setActiveTab('admin');
-          } else {
-            setActiveTab('resident_hub');
-          }
-        }}
-        defaultPortal={user?.role === 'committee_admin' ? 'admin' : 'resident'}
-      />
+      <Suspense fallback={<LoadingSpinner />}>
+        <AuthPage
+          onSuccess={(portal) => {
+            setIsAuthModalOpen(false);
+            if (portal === 'admin') {
+              setActiveTab('admin');
+            } else {
+              setActiveTab('resident_hub');
+            }
+          }}
+          defaultPortal={user?.role === 'committee_admin' ? 'admin' : 'resident'}
+        />
+      </Suspense>
     );
   }
 
@@ -68,32 +88,32 @@ export const App: React.FC = () => {
 
         {/* Main Content Area */}
         <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 pt-6">
-          {activeTab === 'marketplace' && (
-            <MarketplacePage
-              key={refreshTrigger}
-              openCreateModal={() => setIsCreateModalOpen(true)}
-              onNavigateToOrders={() => setActiveTab('orders')}
-            />
-          )}
+          <Suspense fallback={<LoadingSpinner />}>
+            {activeTab === 'marketplace' && (
+              <MarketplacePage
+                key={refreshTrigger}
+                openCreateModal={() => setIsCreateModalOpen(true)}
+                onNavigateToOrders={() => setActiveTab('orders')}
+              />
+            )}
 
-          {activeTab === 'resident_hub' && (
-            <ResidentDashboardPage
-              key={`hub-${refreshTrigger}`}
-              openCreateModal={() => setIsCreateModalOpen(true)}
-              onNavigateToOrders={() => setActiveTab('orders')}
-              onNavigateToMarketplace={() => setActiveTab('marketplace')}
-            />
-          )}
+            {activeTab === 'resident_hub' && (
+              <ResidentDashboardPage
+                key={`hub-${refreshTrigger}`}
+                openCreateModal={() => setIsCreateModalOpen(true)}
+                onNavigateToOrders={() => setActiveTab('orders')}
+                onNavigateToMarketplace={() => setActiveTab('marketplace')}
+              />
+            )}
 
-          {activeTab === 'notices' && <NoticesPage />}
+            {activeTab === 'notices' && <NoticesPage />}
 
-          {activeTab === 'orders' && <OrdersPage />}
+            {activeTab === 'orders' && <OrdersPage />}
 
-          {activeTab === 'chat' && <MessagesPage />}
+            {activeTab === 'chat' && <MessagesPage />}
 
-          {activeTab === 'admin' && (
-            <AdminDashboardPage />
-          )}
+            {activeTab === 'admin' && <AdminDashboardPage />}
+          </Suspense>
         </main>
 
         {/* Create Listing Modal */}
@@ -114,4 +134,3 @@ export const App: React.FC = () => {
 };
 
 export default App;
-

@@ -1,23 +1,23 @@
-import React, { useState, useEffect, useRef } from 'react';
-import { 
-  Search, 
-  Filter, 
-  MapPin, 
-  Sparkles, 
-  Cake, 
-  Laptop, 
-  Armchair, 
-  Gamepad2, 
-  GraduationCap, 
-  Flower2, 
-  BookOpen, 
-  Wrench, 
+import React, { useState, useEffect, useRef, useCallback } from 'react';
+import {
+  Search,
+  Filter,
+  MapPin,
+  Sparkles,
+  Cake,
+  Laptop,
+  Armchair,
+  Gamepad2,
+  GraduationCap,
+  Flower2,
+  BookOpen,
+  Wrench,
   SlidersHorizontal,
   PlusCircle,
   X,
   PackageOpen
 } from 'lucide-react';
-import { IProduct, ItemCategory, ListingMode } from '../types';
+import { IProduct, ItemCategory, ItemCondition, ListingMode } from '../types';
 import { productsAPI } from '../lib/api';
 import { ProductCard } from '../components/ProductCard';
 import { ProductDrawer } from '../components/ProductDrawer';
@@ -40,22 +40,56 @@ const CATEGORIES: { label: ItemCategory | 'All'; icon: any }[] = [
   { label: 'Skill Exchange & Services', icon: GraduationCap },
   { label: 'Garden & Plants', icon: Flower2 },
   { label: 'Books & Hobbies', icon: BookOpen },
-  { label: 'Tools & Utilities', icon: Wrench },
+  { label: 'Tools & Utilities', icon: Wrench }
 ];
 
 const BLOCKS = ['All', 'Tower A', 'Tower B', 'Tower C', 'Villa Grove'];
+const CONDITIONS: ItemCondition[] = ['Brand New', 'Like New', 'Good', 'Fair'];
 
-export const MarketplacePage: React.FC<MarketplacePageProps> = ({ openCreateModal, onNavigateToOrders }) => {
+export const MarketplacePage: React.FC<MarketplacePageProps> = ({
+  openCreateModal,
+  onNavigateToOrders
+}) => {
+  const initialParams = new URLSearchParams(window.location.search);
+  const initialListingMode = initialParams.get('mode');
+  const initialSort = initialParams.get('sort');
   const [products, setProducts] = useState<IProduct[]>([]);
   const [isLoading, setIsLoading] = useState(true);
-  const [search, setSearch] = useState('');
+  const [isLoadingMore, setIsLoadingMore] = useState(false);
+  const [nextCursor, setNextCursor] = useState<string | null>(null);
+  const [search, setSearch] = useState(initialParams.get('q') || '');
   const debouncedSearch = useDebounce(search);
   const latestRequest = useRef(0);
-  const [category, setCategory] = useState<ItemCategory | 'All'>('All');
-  const [listingMode, setListingMode] = useState<ListingMode | 'all'>('all');
-  const [block, setBlock] = useState('All');
-  const [condition, setCondition] = useState('All');
-  const [sortBy, setSortBy] = useState<'newest' | 'price_asc' | 'price_desc' | 'popular'>('newest');
+  const [category, setCategory] = useState<ItemCategory | 'All'>(
+    CATEGORIES.some((item) => item.label === initialParams.get('category'))
+      ? (initialParams.get('category') as ItemCategory)
+      : 'All'
+  );
+  const [listingMode, setListingMode] = useState<ListingMode | 'all'>(
+    ['sell', 'rent', 'giveaway'].includes(initialListingMode || '')
+      ? (initialListingMode as ListingMode)
+      : 'all'
+  );
+  const [block, setBlock] = useState(
+    BLOCKS.includes(initialParams.get('block') || '') ? initialParams.get('block') || 'All' : 'All'
+  );
+  const [condition, setCondition] = useState(
+    CONDITIONS.includes(initialParams.get('condition') as ItemCondition)
+      ? (initialParams.get('condition') as ItemCondition)
+      : 'All'
+  );
+  const [minPrice, setMinPrice] = useState(
+    /^\d+$/.test(initialParams.get('minPrice') || '') ? initialParams.get('minPrice') || '' : ''
+  );
+  const [maxPrice, setMaxPrice] = useState(
+    /^\d+$/.test(initialParams.get('maxPrice') || '') ? initialParams.get('maxPrice') || '' : ''
+  );
+  const [showWishlist, setShowWishlist] = useState(false);
+  const [sortBy, setSortBy] = useState<'newest' | 'price_asc' | 'price_desc' | 'popular'>(
+    ['newest', 'price_asc', 'price_desc', 'popular'].includes(initialSort || '')
+      ? (initialSort as 'newest' | 'price_asc' | 'price_desc' | 'popular')
+      : 'newest'
+  );
 
   // Selected modals
   const [selectedProduct, setSelectedProduct] = useState<IProduct | null>(null);
@@ -64,34 +98,78 @@ export const MarketplacePage: React.FC<MarketplacePageProps> = ({ openCreateModa
   const [chatProduct, setChatProduct] = useState<IProduct | null>(null);
 
   useEffect(() => {
+    const params = new URLSearchParams();
+    if (search.trim()) params.set('q', search.trim());
+    if (category !== 'All') params.set('category', category);
+    if (listingMode !== 'all') params.set('mode', listingMode);
+    if (block !== 'All') params.set('block', block);
+    if (condition !== 'All') params.set('condition', condition);
+    if (minPrice) params.set('minPrice', minPrice);
+    if (maxPrice) params.set('maxPrice', maxPrice);
+    if (sortBy !== 'newest') params.set('sort', sortBy);
+    const query = params.toString();
+    window.history.replaceState(null, '', `${window.location.pathname}${query ? `?${query}` : ''}`);
+  }, [search, category, listingMode, block, condition, minPrice, maxPrice, sortBy]);
+
+  const fetchProducts = useCallback(
+    async (cursor?: string, append = false) => {
+      const requestId = ++latestRequest.current;
+      try {
+        if (append) setIsLoadingMore(true);
+        else setIsLoading(true);
+        if (showWishlist) {
+          const response = await productsAPI.getWishlist();
+          if (requestId === latestRequest.current && response.data.success) {
+            setProducts(response.data.data);
+            setNextCursor(null);
+          }
+          return;
+        }
+        const params: any = { sortBy, limit: 24 };
+        if (cursor) params.cursor = cursor;
+        if (debouncedSearch.trim()) params.search = debouncedSearch.trim();
+        if (category !== 'All') params.category = category;
+        if (listingMode !== 'all') params.listingMode = listingMode;
+        if (block !== 'All') params.block = block;
+        if (condition !== 'All') params.condition = condition;
+        if (minPrice) params.minPrice = minPrice;
+        if (maxPrice) params.maxPrice = maxPrice;
+
+        const res = await productsAPI.list(params);
+        if (requestId === latestRequest.current && res.data.success) {
+          setProducts((current) => (append ? [...current, ...res.data.data] : res.data.data));
+          setNextCursor(res.data.nextCursor);
+        }
+      } catch (err) {
+        if (requestId === latestRequest.current) {
+          console.error('Failed to load products', err);
+        }
+      } finally {
+        if (requestId === latestRequest.current && !append) {
+          setIsLoading(false);
+        }
+        if (requestId === latestRequest.current && append) {
+          setIsLoadingMore(false);
+        }
+      }
+    },
+    [
+      category,
+      listingMode,
+      block,
+      condition,
+      minPrice,
+      maxPrice,
+      sortBy,
+      debouncedSearch,
+      showWishlist
+    ]
+  );
+
+  useEffect(() => {
+    setNextCursor(null);
     fetchProducts();
-  }, [category, listingMode, block, condition, sortBy, debouncedSearch]);
-
-  const fetchProducts = async () => {
-    const requestId = ++latestRequest.current;
-    try {
-      setIsLoading(true);
-      const params: any = { sortBy };
-      if (debouncedSearch.trim()) params.search = debouncedSearch.trim();
-      if (category !== 'All') params.category = category;
-      if (listingMode !== 'all') params.listingMode = listingMode;
-      if (block !== 'All') params.block = block;
-      if (condition !== 'All') params.condition = condition;
-
-      const res = await productsAPI.list(params);
-      if (requestId === latestRequest.current && res.data.success) {
-        setProducts(res.data.data);
-      }
-    } catch (err) {
-      if (requestId === latestRequest.current) {
-        console.error('Failed to load products', err);
-      }
-    } finally {
-      if (requestId === latestRequest.current) {
-        setIsLoading(false);
-      }
-    }
-  };
+  }, [fetchProducts]);
 
   const handleOpenChat = (prod: IProduct) => {
     setChatContact(prod.seller);
@@ -117,7 +195,8 @@ export const MarketplacePage: React.FC<MarketplacePageProps> = ({ openCreateModa
             <span className="text-amber-300">with neighbors you trust.</span>
           </h1>
           <p className="text-xs sm:text-sm text-teal-100/90 leading-relaxed max-w-xl">
-            From fresh home bakes and balcony plant cuttings to power tools and ICSE tutoring — discover everything available right inside our gated community.
+            From fresh home bakes and balcony plant cuttings to power tools and ICSE tutoring —
+            discover everything available right inside our gated community.
           </p>
 
           {/* Quick Action Button in Hero */}
@@ -227,6 +306,51 @@ export const MarketplacePage: React.FC<MarketplacePageProps> = ({ openCreateModa
               {m.label}
             </button>
           ))}
+          <button
+            type="button"
+            onClick={() => setShowWishlist((current) => !current)}
+            aria-pressed={showWishlist}
+            className={`ml-auto shrink-0 px-3 py-1.5 rounded-xl transition ${
+              showWishlist
+                ? 'bg-rose-600 text-white'
+                : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300'
+            }`}
+          >
+            Saved listings
+          </button>
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+          <select
+            aria-label="Filter by item condition"
+            value={condition}
+            onChange={(event) => setCondition(event.target.value as ItemCondition | 'All')}
+            className="text-xs px-3 py-2.5 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800"
+          >
+            <option value="All">All conditions</option>
+            {CONDITIONS.map((itemCondition) => (
+              <option key={itemCondition} value={itemCondition}>
+                {itemCondition}
+              </option>
+            ))}
+          </select>
+          <input
+            type="number"
+            min="0"
+            aria-label="Minimum price"
+            placeholder="Minimum price"
+            value={minPrice}
+            onChange={(event) => setMinPrice(event.target.value)}
+            className="text-xs px-3 py-2.5 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800"
+          />
+          <input
+            type="number"
+            min="0"
+            aria-label="Maximum price"
+            placeholder="Maximum price"
+            value={maxPrice}
+            onChange={(event) => setMaxPrice(event.target.value)}
+            className="text-xs px-3 py-2.5 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800"
+          />
         </div>
       </div>
 
@@ -287,6 +411,9 @@ export const MarketplacePage: React.FC<MarketplacePageProps> = ({ openCreateModa
               setCategory('All');
               setListingMode('all');
               setBlock('All');
+              setCondition('All');
+              setMinPrice('');
+              setMaxPrice('');
             }}
             className="px-4 py-2 rounded-xl bg-teal-50 dark:bg-teal-950 text-teal-700 dark:text-teal-300 font-bold text-xs hover:bg-teal-100 transition"
           >
@@ -294,16 +421,35 @@ export const MarketplacePage: React.FC<MarketplacePageProps> = ({ openCreateModa
           </button>
         </div>
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
-          {products.map((prod) => (
-            <ProductCard
-              key={prod._id}
-              product={prod}
-              onSelect={(p) => setSelectedProduct(p)}
-              onOpenChat={(p) => handleOpenChat(p)}
-            />
-          ))}
-        </div>
+        <>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
+            {products.map((prod) => (
+              <ProductCard
+                key={prod._id}
+                product={prod}
+                onSelect={(p) => setSelectedProduct(p)}
+                onOpenChat={(p) => handleOpenChat(p)}
+                onWishlistChange={(saved) => {
+                  if (showWishlist && !saved) {
+                    setProducts((current) => current.filter((product) => product._id !== prod._id));
+                  }
+                }}
+              />
+            ))}
+          </div>
+          {nextCursor && (
+            <div className="flex justify-center">
+              <button
+                type="button"
+                onClick={() => fetchProducts(nextCursor, true)}
+                disabled={isLoadingMore}
+                className="rounded-xl px-5 py-2.5 text-sm font-bold bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 disabled:opacity-50"
+              >
+                {isLoadingMore ? 'Loading...' : 'Load more listings'}
+              </button>
+            </div>
+          )}
+        </>
       )}
 
       {/* Product Detail Modal */}

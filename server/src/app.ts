@@ -12,10 +12,12 @@ import adminRoutes from './modules/admin/admin.routes';
 import { healthCheckHandler } from './modules/health';
 import { errorHandler } from './middleware/errorHandler';
 import { requestLogger } from './middleware/requestLogger';
+import { apiLimiter } from './middleware/rateLimiter';
 
 dotenv.config();
 
 const app: Application = express();
+app.use(requestLogger);
 
 const clientUrl = process.env.CLIENT_URL || 'http://localhost:5173';
 
@@ -37,6 +39,7 @@ app.use(
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 app.use(cookieParser());
+app.use('/api', apiLimiter);
 
 // API Routes
 app.use('/api/auth', authRoutes);
@@ -46,6 +49,7 @@ app.use('/api/chat', chatRoutes);
 app.use('/api/notices', noticeRoutes);
 app.use('/api/admin', adminRoutes);
 app.get('/api/health', healthCheckHandler);
+app.get('/health', healthCheckHandler);
 
 app.use(errorHandler);
 

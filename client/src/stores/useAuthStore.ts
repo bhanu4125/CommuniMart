@@ -14,7 +14,7 @@ interface AuthState {
   login: (data: any) => Promise<void>;
   adminLogin: (data: any) => Promise<void>;
   residentLogin: (data: any) => Promise<void>;
-  register: (data: any) => Promise<void>;
+  register: (data: any) => Promise<IUser>;
   switchDemoUser: (role: UserRole) => Promise<void>;
   logout: () => Promise<void>;
   togglePrivacy: () => Promise<void>;
@@ -42,19 +42,12 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       if (res.data.success) {
         set({ user: res.data.user, isLoading: false });
       } else {
-        // Fallback to demo login if first time
-        const demo = await authAPI.demoLogin('resident');
-        localStorage.setItem('communimart_token', demo.data.token);
-        set({ user: demo.data.user, token: demo.data.token, isLoading: false });
+        localStorage.removeItem('communimart_token');
+        set({ user: null, token: null, isLoading: false });
       }
     } catch {
-      try {
-        const demo = await authAPI.demoLogin('resident');
-        localStorage.setItem('communimart_token', demo.data.token);
-        set({ user: demo.data.user, token: demo.data.token, isLoading: false });
-      } catch {
-        set({ user: null, isLoading: false });
-      }
+      localStorage.removeItem('communimart_token');
+      set({ user: null, token: null, isLoading: false });
     }
   },
 
@@ -98,7 +91,9 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       localStorage.setItem('communimart_token', res.data.token);
       set({ user: res.data.user, token: res.data.token });
       sounds.playSuccess();
+      return res.data.user;
     }
+    throw new Error('Registration failed');
   },
 
   switchDemoUser: async (role: UserRole) => {
@@ -117,7 +112,9 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   logout: async () => {
     try {
       await authAPI.logout();
-    } catch {}
+    } catch (error) {
+      console.error('Failed to revoke server session during logout', error);
+    }
     localStorage.removeItem('communimart_token');
     set({ user: null, token: null });
   },
@@ -153,4 +150,3 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     set({ isSoundEnabled: res });
   }
 }));
-

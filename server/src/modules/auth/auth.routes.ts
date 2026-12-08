@@ -10,9 +10,8 @@ router.post('/login', authLimiter, AuthController.login);
 router.post('/admin-login', authLimiter, AuthController.adminLogin);
 router.post('/resident-login', authLimiter, AuthController.residentLogin);
 router.post('/demo-login', AuthController.demoLogin);
-router.post('/logout', AuthController.logout);
+router.post('/logout', authenticate, AuthController.logout);
 router.get('/me', authenticate, AuthController.me);
 router.put('/profile', authenticate, AuthController.updateProfile);
 
 export default router;
-

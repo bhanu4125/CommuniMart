@@ -5,6 +5,8 @@ export interface IUser {
   _id: string;
   name: string;
   email: string;
+  isSuspended: boolean;
+  wishlist?: string[];
   phone: string;
   avatar?: string;
   role: UserRole;
@@ -24,7 +26,7 @@ export interface IUser {
 
 export type ListingMode = 'sell' | 'rent' | 'giveaway';
 export type ItemCondition = 'Brand New' | 'Like New' | 'Good' | 'Fair';
-export type ItemCategory = 
+export type ItemCategory =
   | 'Fresh Home Bakes & Meals'
   | 'Pre-loved Electronics'
   | 'Home & Furniture'
@@ -34,10 +36,8 @@ export type ItemCategory =
   | 'Books & Hobbies'
   | 'Tools & Utilities';
 
-export type HandoverOption = 
-  | 'Doorstep Delivery' 
-  | 'Club House / Security Gate Drop-box' 
-  | 'Direct Pickup from Seller Flat';
+export type HandoverOption =
+  'Doorstep Delivery' | 'Club House / Security Gate Drop-box' | 'Direct Pickup from Seller Flat';
 
 export type PaymentMethod = 'direct_upi' | 'cash_on_handover' | 'society_escrow';
 
@@ -63,12 +63,8 @@ export interface IProduct {
   updatedAt: string;
 }
 
-export type OrderStatus = 
-  | 'Requested' 
-  | 'Accepted by Neighbor' 
-  | 'Ready for Handover' 
-  | 'Completed' 
-  | 'Cancelled';
+export type OrderStatus =
+  'Requested' | 'Accepted by Neighbor' | 'Ready for Handover' | 'Completed' | 'Cancelled';
 
 export interface IOrder {
   _id: string;
@@ -130,4 +126,3 @@ export interface INotice {
   repliesCount: number;
   createdAt: string;
 }
-

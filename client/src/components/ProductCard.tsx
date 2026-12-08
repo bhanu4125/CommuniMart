@@ -1,30 +1,43 @@
 import React from 'react';
 import { motion } from 'framer-motion';
-import { 
-  ShieldCheck, 
-  MapPin, 
-  Clock, 
-  Gift, 
-  MessageCircle, 
-  Radio, 
-  Truck, 
-  Package, 
-  Home, 
-  Star 
+import {
+  ShieldCheck,
+  MapPin,
+  Clock,
+  Gift,
+  MessageCircle,
+  Radio,
+  Heart,
+  Truck,
+  Package,
+  Home,
+  Star
 } from 'lucide-react';
 import { IProduct } from '../types';
 import { useSocket } from '../context/SocketContext';
 import { sounds } from '../lib/sound';
 import { formatINR } from '../lib/formatters';
+import { useAuthStore } from '../stores/useAuthStore';
+import { productsAPI } from '../lib/api';
+import { toast } from 'sonner';
 
 interface ProductCardProps {
   product: IProduct;
   onSelect: (product: IProduct) => void;
   onOpenChat: (product: IProduct) => void;
+  onWishlistChange?: (saved: boolean) => void;
 }
 
-export const ProductCard: React.FC<ProductCardProps> = ({ product, onSelect, onOpenChat }) => {
+export const ProductCard: React.FC<ProductCardProps> = ({
+  product,
+  onSelect,
+  onOpenChat,
+  onWishlistChange
+}) => {
   const { sendItemPing } = useSocket();
+  const { user, setUser } = useAuthStore();
+  const isWishlisted = user?.wishlist?.includes(product._id) || false;
+  const canSave = user?.verificationStatus === 'verified' || user?.role === 'committee_admin';
 
   const handlePing = (e: React.MouseEvent) => {
     e.stopPropagation();
@@ -37,10 +50,37 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product, onSelect, onO
     onOpenChat(product);
   };
 
+  const handleToggleWishlist = async (event: React.MouseEvent) => {
+    event.stopPropagation();
+    if (!user) return;
+    try {
+      const response = await productsAPI.toggleWishlist(product._id);
+      setUser({ ...user, wishlist: response.data.data.wishlist });
+      onWishlistChange?.(response.data.data.saved);
+    } catch (error) {
+      toast.error('Unable to update your wishlist. Please try again.');
+      console.error('Wishlist update failed', error);
+    }
+  };
+
   const getHandoverIcon = (opt: string) => {
-    if (opt.includes('Doorstep')) return <span title="Doorstep Delivery"><Truck className="w-3.5 h-3.5 text-teal-600" /></span>;
-    if (opt.includes('Security') || opt.includes('Club House')) return <span title="Gate Drop-box"><Package className="w-3.5 h-3.5 text-amber-600" /></span>;
-    return <span title="Flat Pickup"><Home className="w-3.5 h-3.5 text-blue-600" /></span>;
+    if (opt.includes('Doorstep'))
+      return (
+        <span title="Doorstep Delivery">
+          <Truck className="w-3.5 h-3.5 text-teal-600" />
+        </span>
+      );
+    if (opt.includes('Security') || opt.includes('Club House'))
+      return (
+        <span title="Gate Drop-box">
+          <Package className="w-3.5 h-3.5 text-amber-600" />
+        </span>
+      );
+    return (
+      <span title="Flat Pickup">
+        <Home className="w-3.5 h-3.5 text-blue-600" />
+      </span>
+    );
   };
 
   return (
@@ -55,7 +95,10 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product, onSelect, onO
         {/* Image Container with Badges */}
         <div className="relative aspect-[4/3] w-full overflow-hidden bg-zinc-100 dark:bg-zinc-800">
           <img
-            src={product.images[0] || 'https://images.unsplash.com/photo-1589367920969-ab8e050bbb04?w=600'}
+            src={
+              product.images[0] ||
+              'https://images.unsplash.com/photo-1589367920969-ab8e050bbb04?w=600'
+            }
             alt={product.title}
             loading="lazy"
             className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
@@ -87,13 +130,40 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product, onSelect, onO
           </div>
 
           {/* Availability Ping Button */}
-          <button
-            onClick={handlePing}
-            title="Ping neighbor for availability"
-            className="absolute top-3 right-3 p-1.5 rounded-full bg-white/90 dark:bg-zinc-900/90 backdrop-blur-md text-zinc-700 dark:text-zinc-200 hover:text-teal-600 hover:bg-white shadow-md active:scale-90 transition"
-          >
-            <Radio className="w-3.5 h-3.5 text-teal-600 animate-pulse" />
-          </button>
+          <div className="absolute top-3 right-3 flex gap-1.5">
+            <button
+              onClick={handlePing}
+              title="Ping neighbor for availability"
+              aria-label="Ping neighbor for availability"
+              className="p-1.5 rounded-full bg-white/90 dark:bg-zinc-900/90 backdrop-blur-md text-zinc-700 dark:text-zinc-200 hover:text-teal-600 hover:bg-white shadow-md active:scale-90 transition"
+            >
+              <Radio className="w-3.5 h-3.5 text-teal-600 animate-pulse" />
+            </button>
+            <button
+              onClick={handleToggleWishlist}
+              title={
+                canSave
+                  ? isWishlisted
+                    ? 'Remove from wishlist'
+                    : 'Add to wishlist'
+                  : 'Verify your unit to save listings'
+              }
+              aria-label={
+                canSave
+                  ? isWishlisted
+                    ? 'Remove from wishlist'
+                    : 'Add to wishlist'
+                  : 'Verify your unit to save listings'
+              }
+              aria-pressed={isWishlisted}
+              disabled={!canSave}
+              className="p-1.5 rounded-full bg-white/90 dark:bg-zinc-900/90 backdrop-blur-md text-zinc-700 dark:text-zinc-200 hover:text-rose-600 hover:bg-white shadow-md active:scale-90 transition"
+            >
+              <Heart
+                className={`w-3.5 h-3.5 ${isWishlisted ? 'fill-rose-500 text-rose-500' : ''}`}
+              />
+            </button>
+          </div>
         </div>
 
         {/* Content Details */}
@@ -124,7 +194,10 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product, onSelect, onO
             <span className="text-[11px] text-zinc-400 font-medium">Handover:</span>
             <div className="flex items-center space-x-1.5">
               {product.handoverOptions.map((opt, i) => (
-                <span key={i} className="p-1 rounded bg-zinc-100 dark:bg-zinc-800 flex items-center justify-center">
+                <span
+                  key={i}
+                  className="p-1 rounded bg-zinc-100 dark:bg-zinc-800 flex items-center justify-center"
+                >
                   {getHandoverIcon(opt)}
                 </span>
               ))}
@@ -138,7 +211,10 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product, onSelect, onO
         {/* Seller Info */}
         <div className="flex items-center space-x-2">
           <img
-            src={product.seller?.avatar || 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=100'}
+            src={
+              product.seller?.avatar ||
+              'https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=100'
+            }
             alt={product.seller?.name}
             className="w-7 h-7 rounded-full object-cover ring-1 ring-teal-500"
           />
