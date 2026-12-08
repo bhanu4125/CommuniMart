@@ -19,6 +19,9 @@ const OrdersPage = lazy(() =>
 const MessagesPage = lazy(() =>
   import('./pages/MessagesPage').then((module) => ({ default: module.MessagesPage }))
 );
+const OffersPage = lazy(() =>
+  import('./pages/OffersPage').then((module) => ({ default: module.OffersPage }))
+);
 const ResidentDashboardPage = lazy(() =>
   import('./pages/ResidentDashboardPage').then((module) => ({
     default: module.ResidentDashboardPage
@@ -109,6 +112,10 @@ export const App: React.FC = () => {
             {activeTab === 'notices' && <NoticesPage />}
 
             {activeTab === 'orders' && <OrdersPage />}
+
+            {activeTab === 'offers' && (
+              <OffersPage onNavigateToOrders={() => setActiveTab('orders')} />
+            )}
 
             {activeTab === 'chat' && <MessagesPage />}
 

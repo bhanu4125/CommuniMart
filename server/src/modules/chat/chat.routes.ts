@@ -6,6 +6,9 @@ const router = Router();
 
 router.use(authenticate);
 
+router.get('/blocks', ChatController.listBlockedUsers);
+router.post('/blocks/:userId', ChatController.blockUser);
+router.delete('/blocks/:userId', ChatController.unblockUser);
 router.get('/conversations', ChatController.getConversations);
 router.get('/messages/:contactId', ChatController.getMessages);
 router.post('/messages', requireVerifiedResident, ChatController.sendMessage);

@@ -9,20 +9,7 @@ const ProductSchema = new Schema<IProductDocument>(
   {
     title: { type: String, required: true, trim: true },
     description: { type: String, required: true },
-    category: {
-      type: String,
-      required: true,
-      enum: [
-        'Fresh Home Bakes & Meals',
-        'Pre-loved Electronics',
-        'Home & Furniture',
-        'Kids & Toys',
-        'Skill Exchange & Services',
-        'Garden & Plants',
-        'Books & Hobbies',
-        'Tools & Utilities'
-      ]
-    },
+    category: { type: String, required: true, trim: true, maxlength: 60 },
     listingMode: {
       type: String,
       required: true,

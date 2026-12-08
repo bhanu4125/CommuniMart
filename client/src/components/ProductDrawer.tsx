@@ -1,21 +1,21 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { 
-  X, 
-  ShieldCheck, 
-  Star, 
-  MapPin, 
-  Clock, 
-  Gift, 
-  ShoppingBag, 
-  MessageCircle, 
-  Radio, 
-  CheckCircle2, 
-  Eye, 
-  Lock, 
-  Truck, 
-  Package, 
-  Home, 
+import {
+  X,
+  ShieldCheck,
+  Star,
+  MapPin,
+  Clock,
+  Gift,
+  ShoppingBag,
+  MessageCircle,
+  Radio,
+  CheckCircle2,
+  Eye,
+  Lock,
+  Truck,
+  Package,
+  Home,
   Award,
   Sparkles
 } from 'lucide-react';
@@ -23,6 +23,9 @@ import { IProduct } from '../types';
 import { formatINR, formatDate } from '../lib/utils';
 import { useSocket } from '../context/SocketContext';
 import { sounds } from '../lib/sound';
+import { offersAPI } from '../lib/api';
+import { useAuthStore } from '../stores/useAuthStore';
+import { toast } from 'sonner';
 
 interface ProductDrawerProps {
   product: IProduct | null;
@@ -31,9 +34,22 @@ interface ProductDrawerProps {
   onChat: (product: IProduct) => void;
 }
 
-export const ProductDrawer: React.FC<ProductDrawerProps> = ({ product, onClose, onOrder, onChat }) => {
+export const ProductDrawer: React.FC<ProductDrawerProps> = ({
+  product,
+  onClose,
+  onOrder,
+  onChat
+}) => {
   const { sendItemPing } = useSocket();
+  const { user } = useAuthStore();
   const [activeImageIndex, setActiveImageIndex] = useState(0);
+  const [isOfferFormOpen, setIsOfferFormOpen] = useState(false);
+  const [offerAmount, setOfferAmount] = useState('');
+  const [isSubmittingOffer, setIsSubmittingOffer] = useState(false);
+
+  useEffect(() => {
+    if (product) setOfferAmount(String(Math.max(0.01, Math.floor(product.price * 0.9))));
+  }, [product?._id, product?.price]);
 
   if (!product) return null;
 
@@ -48,8 +64,30 @@ export const ProductDrawer: React.FC<ProductDrawerProps> = ({ product, onClose, 
   };
 
   const handlePing = () => {
-    sendItemPing(product._id, product.seller._id, product.title);
+    sendItemPing(product._id);
   };
+
+  const submitOffer = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!product) return;
+    try {
+      setIsSubmittingOffer(true);
+      await offersAPI.create(product._id, Number(offerAmount));
+      setIsOfferFormOpen(false);
+      toast.success('Offer sent to the seller');
+    } catch (error: any) {
+      toast.error(error.response?.data?.message || 'Unable to send offer');
+    } finally {
+      setIsSubmittingOffer(false);
+    }
+  };
+
+  const canMakeOffer =
+    !!user &&
+    user._id !== product.seller._id &&
+    (user.verificationStatus === 'verified' || user.role === 'committee_admin') &&
+    product.listingMode !== 'giveaway' &&
+    product.price > 0.01;
 
   return (
     <AnimatePresence>
@@ -137,7 +175,9 @@ export const ProductDrawer: React.FC<ProductDrawerProps> = ({ product, onClose, 
                         key={idx}
                         onClick={() => setActiveImageIndex(idx)}
                         className={`w-16 h-14 rounded-lg overflow-hidden border-2 transition ${
-                          activeImageIndex === idx ? 'border-teal-600 scale-105' : 'border-transparent opacity-70 hover:opacity-100'
+                          activeImageIndex === idx
+                            ? 'border-teal-600 scale-105'
+                            : 'border-transparent opacity-70 hover:opacity-100'
                         }`}
                       >
                         <img src={img} alt="" className="w-full h-full object-cover" />
@@ -183,7 +223,9 @@ export const ProductDrawer: React.FC<ProductDrawerProps> = ({ product, onClose, 
 
               {/* Description */}
               <div className="space-y-1">
-                <h4 className="text-xs font-bold uppercase tracking-wider text-zinc-400">Description</h4>
+                <h4 className="text-xs font-bold uppercase tracking-wider text-zinc-400">
+                  Description
+                </h4>
                 <p className="text-sm text-zinc-700 dark:text-zinc-300 leading-relaxed whitespace-pre-line">
                   {product.description}
                 </p>
@@ -199,21 +241,27 @@ export const ProductDrawer: React.FC<ProductDrawerProps> = ({ product, onClose, 
                   <div className="p-2.5 rounded-xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 flex items-center space-x-2">
                     <Truck className="w-4 h-4 text-teal-600 shrink-0" />
                     <div>
-                      <p className="text-xs font-bold text-zinc-800 dark:text-zinc-200">Doorstep Delivery</p>
+                      <p className="text-xs font-bold text-zinc-800 dark:text-zinc-200">
+                        Doorstep Delivery
+                      </p>
                       <p className="text-[10px] text-zinc-500">Neighbor drops at door</p>
                     </div>
                   </div>
                   <div className="p-2.5 rounded-xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 flex items-center space-x-2">
                     <Package className="w-4 h-4 text-amber-600 shrink-0" />
                     <div>
-                      <p className="text-xs font-bold text-zinc-800 dark:text-zinc-200">Gate / Club House</p>
+                      <p className="text-xs font-bold text-zinc-800 dark:text-zinc-200">
+                        Gate / Club House
+                      </p>
                       <p className="text-[10px] text-zinc-500">Security drop-box</p>
                     </div>
                   </div>
                   <div className="p-2.5 rounded-xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 flex items-center space-x-2">
                     <Home className="w-4 h-4 text-blue-600 shrink-0" />
                     <div>
-                      <p className="text-xs font-bold text-zinc-800 dark:text-zinc-200">Flat Pickup</p>
+                      <p className="text-xs font-bold text-zinc-800 dark:text-zinc-200">
+                        Flat Pickup
+                      </p>
                       <p className="text-[10px] text-zinc-500">Collect from seller</p>
                     </div>
                   </div>
@@ -225,7 +273,10 @@ export const ProductDrawer: React.FC<ProductDrawerProps> = ({ product, onClose, 
                 <div className="flex items-center justify-between">
                   <div className="flex items-center space-x-3">
                     <img
-                      src={product.seller?.avatar || 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=100'}
+                      src={
+                        product.seller?.avatar ||
+                        'https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=100'
+                      }
                       alt={product.seller?.name}
                       className="w-12 h-12 rounded-full object-cover ring-2 ring-teal-500"
                     />
@@ -241,7 +292,8 @@ export const ProductDrawer: React.FC<ProductDrawerProps> = ({ product, onClose, 
                       <div className="flex items-center space-x-2 text-xs text-zinc-500">
                         <span className="flex items-center text-amber-600 font-bold">
                           <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400 mr-1" />
-                          {product.seller?.rating || '5.0'} ({product.seller?.ratingCount || 1} neighbor reviews)
+                          {product.seller?.rating || '5.0'} ({product.seller?.ratingCount || 1}{' '}
+                          neighbor reviews)
                         </span>
                         <span>•</span>
                         <span className="font-medium text-zinc-700 dark:text-zinc-300">
@@ -291,27 +343,72 @@ export const ProductDrawer: React.FC<ProductDrawerProps> = ({ product, onClose, 
               </div>
             </div>
 
+            {isOfferFormOpen && (
+              <form
+                onSubmit={submitOffer}
+                className="mt-4 flex flex-wrap items-end gap-2 rounded-2xl bg-zinc-50 p-3 dark:bg-zinc-800/60"
+              >
+                <label className="min-w-[140px] flex-1 text-xs font-semibold text-zinc-600 dark:text-zinc-300">
+                  Your offer (max {formatINR(product.price - 0.01)})
+                  <input
+                    type="number"
+                    min="0.01"
+                    max={product.price - 0.01}
+                    step="0.01"
+                    required
+                    value={offerAmount}
+                    onChange={(event) => setOfferAmount(event.target.value)}
+                    className="mt-1 w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm dark:border-zinc-700 dark:bg-zinc-900"
+                  />
+                </label>
+                <button
+                  type="submit"
+                  disabled={isSubmittingOffer}
+                  className="rounded-lg bg-teal-700 px-4 py-2 text-xs font-bold text-white disabled:opacity-50"
+                >
+                  {isSubmittingOffer ? 'Sending…' : 'Send offer'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setIsOfferFormOpen(false)}
+                  className="rounded-lg border border-zinc-300 px-3 py-2 text-xs font-semibold dark:border-zinc-700"
+                >
+                  Cancel
+                </button>
+              </form>
+            )}
+
             {/* Sticky Action Footer */}
-            <div className="mt-6 pt-4 border-t border-zinc-100 dark:border-zinc-800 flex items-center justify-between gap-3">
+            <div className="mt-6 pt-4 border-t border-zinc-100 dark:border-zinc-800 flex items-center justify-between gap-2">
               <button
                 onClick={handleChatClick}
-                className="px-4 py-3 rounded-2xl border border-teal-300 dark:border-teal-800 text-teal-700 dark:text-teal-300 font-bold text-sm hover:bg-teal-50 dark:hover:bg-teal-950/50 transition flex items-center justify-center space-x-2 shrink-0 active:scale-95"
+                className="px-3 py-3 rounded-2xl border border-teal-300 dark:border-teal-800 text-teal-700 dark:text-teal-300 font-bold text-sm hover:bg-teal-50 dark:hover:bg-teal-950/50 transition flex items-center justify-center space-x-2 shrink-0 active:scale-95"
               >
                 <MessageCircle className="w-4 h-4" />
-                <span>Message Neighbor</span>
+                <span className="hidden sm:inline">Message</span>
               </button>
+
+              {canMakeOffer && (
+                <button
+                  type="button"
+                  onClick={() => setIsOfferFormOpen((current) => !current)}
+                  className="px-3 py-3 rounded-2xl border border-amber-400 text-amber-800 dark:text-amber-300 font-bold text-sm hover:bg-amber-50 dark:hover:bg-amber-950/50 transition"
+                >
+                  Make offer
+                </button>
+              )}
 
               <button
                 onClick={handleCheckoutClick}
-                className="flex-1 px-6 py-3 rounded-2xl bg-teal-600 hover:bg-teal-700 text-white font-extrabold text-sm shadow-lg shadow-teal-700/25 transition flex items-center justify-center space-x-2 active:scale-98"
+                className="flex-1 px-3 py-3 rounded-2xl bg-teal-600 hover:bg-teal-700 text-white font-extrabold text-sm shadow-lg shadow-teal-700/25 transition flex items-center justify-center space-x-2 active:scale-98"
               >
                 <ShoppingBag className="w-4 h-4" />
                 <span>
-                  {product.listingMode === 'giveaway' 
-                    ? 'Claim Free Item' 
-                    : product.listingMode === 'rent' 
-                    ? `Request Rental (${formatINR(product.price)})` 
-                    : `Order Now (${formatINR(product.price)})`}
+                  {product.listingMode === 'giveaway'
+                    ? 'Claim Free Item'
+                    : product.listingMode === 'rent'
+                      ? `Request Rental (${formatINR(product.price)})`
+                      : `Order Now (${formatINR(product.price)})`}
                 </span>
               </button>
             </div>

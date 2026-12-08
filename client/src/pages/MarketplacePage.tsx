@@ -12,19 +12,21 @@ import {
   Flower2,
   BookOpen,
   Wrench,
+  Tag,
   SlidersHorizontal,
   PlusCircle,
   X,
   PackageOpen
 } from 'lucide-react';
 import { IProduct, ItemCategory, ItemCondition, ListingMode } from '../types';
-import { productsAPI } from '../lib/api';
+import { categoriesAPI, productsAPI } from '../lib/api';
 import { ProductCard } from '../components/ProductCard';
 import { ProductDrawer } from '../components/ProductDrawer';
 import { CheckoutModal } from '../components/CheckoutModal';
 import { ChatDrawer } from '../components/ChatDrawer';
 import { sounds } from '../lib/sound';
 import { useDebounce } from '../hooks/useDebounce';
+import { useAuthStore } from '../stores/useAuthStore';
 
 interface MarketplacePageProps {
   openCreateModal: () => void;
@@ -42,6 +44,7 @@ const CATEGORIES: { label: ItemCategory | 'All'; icon: any }[] = [
   { label: 'Books & Hobbies', icon: BookOpen },
   { label: 'Tools & Utilities', icon: Wrench }
 ];
+const categoryIconByName = new Map(CATEGORIES.map((item) => [item.label, item.icon]));
 
 const BLOCKS = ['All', 'Tower A', 'Tower B', 'Tower C', 'Villa Grove'];
 const CONDITIONS: ItemCondition[] = ['Brand New', 'Like New', 'Good', 'Fair'];
@@ -54,6 +57,9 @@ export const MarketplacePage: React.FC<MarketplacePageProps> = ({
   const initialListingMode = initialParams.get('mode');
   const initialSort = initialParams.get('sort');
   const [products, setProducts] = useState<IProduct[]>([]);
+  const [categoryNames, setCategoryNames] = useState<string[]>(
+    CATEGORIES.filter((item) => item.label !== 'All').map((item) => item.label)
+  );
   const [isLoading, setIsLoading] = useState(true);
   const [isLoadingMore, setIsLoadingMore] = useState(false);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
@@ -61,9 +67,7 @@ export const MarketplacePage: React.FC<MarketplacePageProps> = ({
   const debouncedSearch = useDebounce(search);
   const latestRequest = useRef(0);
   const [category, setCategory] = useState<ItemCategory | 'All'>(
-    CATEGORIES.some((item) => item.label === initialParams.get('category'))
-      ? (initialParams.get('category') as ItemCategory)
-      : 'All'
+    initialParams.get('category') || 'All'
   );
   const [listingMode, setListingMode] = useState<ListingMode | 'all'>(
     ['sell', 'rent', 'giveaway'].includes(initialListingMode || '')
@@ -85,11 +89,31 @@ export const MarketplacePage: React.FC<MarketplacePageProps> = ({
     /^\d+$/.test(initialParams.get('maxPrice') || '') ? initialParams.get('maxPrice') || '' : ''
   );
   const [showWishlist, setShowWishlist] = useState(false);
+  const [showCart, setShowCart] = useState(false);
+  const [showRecentlyViewed, setShowRecentlyViewed] = useState(false);
+  const { user } = useAuthStore();
   const [sortBy, setSortBy] = useState<'newest' | 'price_asc' | 'price_desc' | 'popular'>(
     ['newest', 'price_asc', 'price_desc', 'popular'].includes(initialSort || '')
       ? (initialSort as 'newest' | 'price_asc' | 'price_desc' | 'popular')
       : 'newest'
   );
+  const categoryFilters = [
+    { label: 'All' as const, icon: Sparkles },
+    ...categoryNames.map((name) => ({
+      label: name,
+      icon: categoryIconByName.get(name) || Tag
+    }))
+  ];
+
+  useEffect(() => {
+    categoriesAPI
+      .list()
+      .then((response) => {
+        const names = response.data.data.map((item) => item.name);
+        if (names.length) setCategoryNames(names);
+      })
+      .catch((error) => console.error('Failed to load category filters', error));
+  }, []);
 
   // Selected modals
   const [selectedProduct, setSelectedProduct] = useState<IProduct | null>(null);
@@ -117,8 +141,12 @@ export const MarketplacePage: React.FC<MarketplacePageProps> = ({
       try {
         if (append) setIsLoadingMore(true);
         else setIsLoading(true);
-        if (showWishlist) {
-          const response = await productsAPI.getWishlist();
+        if (showWishlist || showCart || showRecentlyViewed) {
+          const response = showWishlist
+            ? await productsAPI.getWishlist()
+            : showCart
+              ? await productsAPI.getCart()
+              : await productsAPI.getRecentlyViewed();
           if (requestId === latestRequest.current && response.data.success) {
             setProducts(response.data.data);
             setNextCursor(null);
@@ -162,7 +190,9 @@ export const MarketplacePage: React.FC<MarketplacePageProps> = ({
       maxPrice,
       sortBy,
       debouncedSearch,
-      showWishlist
+      showWishlist,
+      showCart,
+      showRecentlyViewed
     ]
   );
 
@@ -174,6 +204,21 @@ export const MarketplacePage: React.FC<MarketplacePageProps> = ({
   const handleOpenChat = (prod: IProduct) => {
     setChatContact(prod.seller);
     setChatProduct(prod);
+  };
+
+  const handleSelectProduct = (product: IProduct) => {
+    setSelectedProduct(product);
+    if (user) {
+      productsAPI.recordRecentlyViewed(product._id).catch((error) => {
+        console.error('Failed to record recently viewed listing', error);
+      });
+    }
+  };
+
+  const setCollectionView = (view: 'wishlist' | 'cart' | 'recent' | null) => {
+    setShowWishlist(view === 'wishlist');
+    setShowCart(view === 'cart');
+    setShowRecentlyViewed(view === 'recent');
   };
 
   const handleOrder = (prod: IProduct) => {
@@ -308,7 +353,7 @@ export const MarketplacePage: React.FC<MarketplacePageProps> = ({
           ))}
           <button
             type="button"
-            onClick={() => setShowWishlist((current) => !current)}
+            onClick={() => setCollectionView(showWishlist ? null : 'wishlist')}
             aria-pressed={showWishlist}
             className={`ml-auto shrink-0 px-3 py-1.5 rounded-xl transition ${
               showWishlist
@@ -317,6 +362,30 @@ export const MarketplacePage: React.FC<MarketplacePageProps> = ({
             }`}
           >
             Saved listings
+          </button>
+          <button
+            type="button"
+            onClick={() => setCollectionView(showCart ? null : 'cart')}
+            aria-pressed={showCart}
+            className={`shrink-0 px-3 py-1.5 rounded-xl transition ${
+              showCart
+                ? 'bg-amber-500 text-zinc-950'
+                : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300'
+            }`}
+          >
+            Cart ({user?.cart?.length || 0})
+          </button>
+          <button
+            type="button"
+            onClick={() => setCollectionView(showRecentlyViewed ? null : 'recent')}
+            aria-pressed={showRecentlyViewed}
+            className={`shrink-0 px-3 py-1.5 rounded-xl transition ${
+              showRecentlyViewed
+                ? 'bg-teal-700 text-white'
+                : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300'
+            }`}
+          >
+            Recently viewed
           </button>
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
@@ -356,7 +425,7 @@ export const MarketplacePage: React.FC<MarketplacePageProps> = ({
 
       {/* Category Pills Horizontal Carousel */}
       <div className="flex items-center space-x-2 overflow-x-auto pb-1 no-scrollbar">
-        {CATEGORIES.map((cat) => {
+        {categoryFilters.map((cat) => {
           const Icon = cat.icon;
           const isSelected = category === cat.label;
           return (
@@ -427,10 +496,15 @@ export const MarketplacePage: React.FC<MarketplacePageProps> = ({
               <ProductCard
                 key={prod._id}
                 product={prod}
-                onSelect={(p) => setSelectedProduct(p)}
+                onSelect={handleSelectProduct}
                 onOpenChat={(p) => handleOpenChat(p)}
                 onWishlistChange={(saved) => {
                   if (showWishlist && !saved) {
+                    setProducts((current) => current.filter((product) => product._id !== prod._id));
+                  }
+                }}
+                onCartChange={(inCart) => {
+                  if (showCart && !inCart) {
                     setProducts((current) => current.filter((product) => product._id !== prod._id));
                   }
                 }}

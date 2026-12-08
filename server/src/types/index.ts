@@ -8,6 +8,9 @@ export interface IUser {
   email: string;
   isSuspended: boolean;
   wishlist: string[];
+  cart: string[];
+  recentlyViewed: string[];
+  blockedUsers?: string[];
   phone: string;
   avatar?: string;
   role: UserRole;
@@ -27,15 +30,7 @@ export interface IUser {
 
 export type ListingMode = 'sell' | 'rent' | 'giveaway';
 export type ItemCondition = 'Brand New' | 'Like New' | 'Good' | 'Fair';
-export type ItemCategory =
-  | 'Fresh Home Bakes & Meals'
-  | 'Pre-loved Electronics'
-  | 'Home & Furniture'
-  | 'Kids & Toys'
-  | 'Skill Exchange & Services'
-  | 'Garden & Plants'
-  | 'Books & Hobbies'
-  | 'Tools & Utilities';
+export type ItemCategory = string;
 
 export type HandoverOption =
   'Doorstep Delivery' | 'Club House / Security Gate Drop-box' | 'Direct Pickup from Seller Flat';
@@ -74,6 +69,7 @@ export interface IOrder {
   product: IProduct;
   buyer: IUser;
   seller: IUser;
+  offer?: string;
   status: OrderStatus;
   paymentMethod: PaymentMethod;
   paymentStatus: 'pending' | 'paid' | 'verified';

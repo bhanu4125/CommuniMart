@@ -1,5 +1,6 @@
 import { Product, IProductDocument } from '../../models/Product';
 import { User } from '../../models/User';
+import { Category } from '../../models/Category';
 import {
   categorySchema,
   conditionSchema,
@@ -48,7 +49,7 @@ const priceQuerySchema = z.union([
 export const productListQuerySchema = z
   .object({
     search: z.string().trim().max(100).optional(),
-    category: z.union([categorySchema, z.literal('All')]).optional(),
+    category: categorySchema.optional(),
     listingMode: z.enum(['sell', 'rent', 'giveaway', 'all']).optional(),
     block: z.string().trim().max(60).optional(),
     condition: z.union([conditionSchema, z.literal('All')]).optional(),
@@ -66,6 +67,92 @@ export const productListQuerySchema = z
   .strict();
 
 export class ProductService {
+  private static async getUserProductCollection(userId: string, field: 'cart' | 'recentlyViewed') {
+    const user = await User.findById(userId).select(field);
+    if (!user) throw new Error('User not found');
+    const productIds = user[field].map((id) => id.toString());
+    if (productIds.length === 0) return [];
+
+    const products = await Product.find({
+      _id: { $in: productIds },
+      deletedAt: null,
+      status: { $nin: ['archived', 'sold', 'draft'] }
+    })
+      .populate(
+        'seller',
+        'name email phone avatar block flatNumber hideFlatNumber badges rating ratingCount upiId role'
+      )
+      .lean();
+    const byId = new Map(products.map((product) => [product._id.toString(), product]));
+    return productIds
+      .map((id) => byId.get(id))
+      .filter(Boolean)
+      .map((product: any) => {
+        if (product.seller?.hideFlatNumber) {
+          product.seller.flatNumber = 'Masked for Privacy (Revealed after order)';
+        }
+        return product;
+      });
+  }
+
+  static async getCart(userId: string) {
+    return this.getUserProductCollection(userId, 'cart');
+  }
+
+  static async addToCart(userId: string, productId: string) {
+    const product = await Product.exists({
+      _id: productId,
+      available: true,
+      deletedAt: null,
+      status: 'active'
+    });
+    if (!product) throw new Error('Listing is unavailable');
+
+    const user = await User.findById(userId).select('cart');
+    if (!user) throw new Error('User not found');
+    if (user.cart.some((id) => id.toString() === productId)) return user.cart;
+    if (user.cart.length >= 50) throw new Error('Your cart can contain up to 50 listings');
+
+    const updated = await User.findOneAndUpdate(
+      { _id: userId, 'cart.49': { $exists: false } },
+      { $addToSet: { cart: productId } },
+      { new: true }
+    ).select('cart');
+    if (!updated) throw new Error('Your cart changed; please retry');
+    return updated.cart;
+  }
+
+  static async removeFromCart(userId: string, productId: string) {
+    const user = await User.findByIdAndUpdate(
+      userId,
+      { $pull: { cart: productId } },
+      { new: true }
+    ).select('cart');
+    if (!user) throw new Error('User not found');
+    return user.cart;
+  }
+
+  static async getRecentlyViewed(userId: string) {
+    return this.getUserProductCollection(userId, 'recentlyViewed');
+  }
+
+  static async recordRecentlyViewed(userId: string, productId: string) {
+    const product = await Product.findOneAndUpdate(
+      { _id: productId, deletedAt: null, status: { $nin: ['archived', 'sold', 'draft'] } },
+      { $inc: { views: 1 } },
+      { new: true }
+    );
+    if (!product) throw new Error('Product not found');
+
+    await User.updateOne({ _id: userId }, { $pull: { recentlyViewed: product._id } });
+    const user = await User.findByIdAndUpdate(
+      userId,
+      { $push: { recentlyViewed: { $each: [product._id], $position: 0, $slice: 20 } } },
+      { new: true }
+    ).select('_id');
+    if (!user) throw new Error('User not found');
+  }
+
   static async getWishlist(userId: string) {
     const user = await User.findById(userId).select('wishlist');
     if (!user) throw new Error('User not found');
@@ -289,6 +376,9 @@ export class ProductService {
     const parsed = createProductSchema.safeParse(data);
     if (!parsed.success) throw new Error(parsed.error.issues[0].message);
     const input = parsed.data;
+    if (!(await Category.exists({ name: input.category, active: true }))) {
+      throw new Error('Choose an active listing category');
+    }
 
     const user = await User.findById(userId);
     if (!user) throw new Error('User not found');
@@ -332,6 +422,12 @@ export class ProductService {
   static async updateProduct(userId: string, productId: string, data: unknown, userRole: string) {
     const parsed = updateProductSchema.safeParse(data);
     if (!parsed.success) throw new Error(parsed.error.issues[0].message);
+    if (
+      parsed.data.category &&
+      !(await Category.exists({ name: parsed.data.category, active: true }))
+    ) {
+      throw new Error('Choose an active listing category');
+    }
 
     const product = await Product.findOne({ _id: productId, deletedAt: null });
     if (!product) throw new Error('Product not found');

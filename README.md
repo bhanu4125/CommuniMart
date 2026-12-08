@@ -83,7 +83,10 @@ random value of at least 32 characters. Keep `.env` out of version control. Demo
 switching is disabled by default; enable it only for a local seeded development database
 with both `DEMO_AUTH_ENABLED=true` and `VITE_DEMO_AUTH_ENABLED=true`. Optional
 neighborhood codes can be configured through `SOCIETY_VERIFICATION_CODES` as a
-comma-separated environment variable.
+comma-separated environment variable. Configure `SMTP_HOST`, `SMTP_PORT`,
+`SMTP_USER`, `SMTP_PASSWORD`, and `MAIL_FROM` to enable password recovery. Listing
+images are stored under `server/uploads` by default; set `UPLOAD_DIR` to a
+persistent directory in production. Uploaded images are converted to WebP.
 
 ### 2. Populate Database (Seed Script)
 

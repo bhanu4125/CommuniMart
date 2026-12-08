@@ -13,6 +13,10 @@ import { healthCheckHandler } from './modules/health';
 import { errorHandler } from './middleware/errorHandler';
 import { requestLogger } from './middleware/requestLogger';
 import { apiLimiter } from './middleware/rateLimiter';
+import { getUploadDirectory } from './modules/products/imageUpload';
+import categoryRoutes from './modules/categories/category.routes';
+import offerRoutes from './modules/offers/offer.routes';
+import notificationRoutes from './modules/notifications/notification.routes';
 
 dotenv.config();
 
@@ -39,11 +43,23 @@ app.use(
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 app.use(cookieParser());
+app.use(
+  '/api/uploads',
+  express.static(getUploadDirectory(), {
+    dotfiles: 'deny',
+    index: false,
+    maxAge: '7d',
+    immutable: true
+  })
+);
 app.use('/api', apiLimiter);
 
 // API Routes
 app.use('/api/auth', authRoutes);
 app.use('/api/products', productRoutes);
+app.use('/api/categories', categoryRoutes);
+app.use('/api/offers', offerRoutes);
+app.use('/api/notifications', notificationRoutes);
 app.use('/api/orders', orderRoutes);
 app.use('/api/chat', chatRoutes);
 app.use('/api/notices', noticeRoutes);

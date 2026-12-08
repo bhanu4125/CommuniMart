@@ -9,4 +9,4 @@ export const getJwtSecret = (): string => {
 };
 
 export const signToken = (id: string, tokenVersion: number): string =>
-  jwt.sign({ id, tokenVersion }, getJwtSecret(), { expiresIn: '7d' });
+  jwt.sign({ id, tokenVersion }, getJwtSecret(), { expiresIn: '15m' });

@@ -1,14 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { 
-  X, 
-  Send, 
-  Sparkles, 
-  MapPin, 
-  ShieldCheck, 
-  CheckCheck, 
-  MessageSquare 
-} from 'lucide-react';
+import { X, Send, Sparkles, MapPin, ShieldCheck, CheckCheck, MessageSquare } from 'lucide-react';
 import { IProduct, IMessage, IUser } from '../types';
 import { chatAPI } from '../lib/api';
 import { useAuthStore } from '../stores/useAuthStore';
@@ -101,7 +93,6 @@ export const ChatDrawer: React.FC<ChatDrawerProps> = ({
 
     if (socket) {
       socket.emit('send_message', {
-        senderId: user._id,
         recipientId: contact._id,
         text: msgText.trim(),
         productId: product?._id,
@@ -148,7 +139,10 @@ export const ChatDrawer: React.FC<ChatDrawerProps> = ({
               <div className="flex items-center space-x-3">
                 <div className="relative">
                   <img
-                    src={contact.avatar || 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=100'}
+                    src={
+                      contact.avatar ||
+                      'https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=100'
+                    }
                     alt={contact.name}
                     className="w-10 h-10 rounded-full object-cover ring-2 ring-teal-500"
                   />
@@ -180,11 +174,7 @@ export const ChatDrawer: React.FC<ChatDrawerProps> = ({
             {product && (
               <div className="px-4 py-2.5 bg-teal-50/80 dark:bg-teal-950/40 border-b border-teal-100 dark:border-teal-900/60 flex items-center justify-between">
                 <div className="flex items-center space-x-2.5 truncate">
-                  <img
-                    src={product.images[0]}
-                    alt=""
-                    className="w-8 h-8 rounded-lg object-cover"
-                  />
+                  <img src={product.images[0]} alt="" className="w-8 h-8 rounded-lg object-cover" />
                   <div className="truncate">
                     <p className="text-xs font-bold text-zinc-800 dark:text-zinc-200 truncate">
                       {product.title}
@@ -213,7 +203,8 @@ export const ChatDrawer: React.FC<ChatDrawerProps> = ({
                     Direct Society Chat
                   </p>
                   <p className="text-[11px] text-zinc-400 mt-1 max-w-[240px]">
-                    Send a quick reply below or type your message to coordinate pickup with {contact.name}.
+                    Send a quick reply below or type your message to coordinate pickup with{' '}
+                    {contact.name}.
                   </p>
                 </div>
               ) : (
@@ -234,9 +225,7 @@ export const ChatDrawer: React.FC<ChatDrawerProps> = ({
                         {m.text}
                       </div>
                       <div className="flex items-center space-x-1 mt-0.5 px-1">
-                        <span className="text-[9px] text-zinc-400">
-                          {formatDate(m.createdAt)}
-                        </span>
+                        <span className="text-[9px] text-zinc-400">{formatDate(m.createdAt)}</span>
                         {isMe && <CheckCheck className="w-3 h-3 text-teal-600" />}
                       </div>
                     </div>
@@ -293,4 +282,3 @@ export const ChatDrawer: React.FC<ChatDrawerProps> = ({
     </AnimatePresence>
   );
 };
-

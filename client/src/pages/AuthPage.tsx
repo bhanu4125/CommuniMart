@@ -17,6 +17,7 @@ import {
   EyeOff
 } from 'lucide-react';
 import { useAuthStore } from '../stores/useAuthStore';
+import { authAPI } from '../lib/api';
 import { sounds } from '../lib/sound';
 import { toast } from 'sonner';
 
@@ -29,6 +30,10 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onSuccess, defaultPortal = '
   const { adminLogin, residentLogin, register } = useAuthStore();
   const [activePortal, setActivePortal] = useState<'resident' | 'admin'>(defaultPortal);
   const [isRegisterMode, setIsRegisterMode] = useState(false);
+  const [resetToken, setResetToken] = useState(
+    new URLSearchParams(window.location.search).get('token') || ''
+  );
+  const [isForgotMode, setIsForgotMode] = useState(false);
 
   // Form states
   const [email, setEmail] = useState('');
@@ -68,7 +73,17 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onSuccess, defaultPortal = '
     setIsSubmitting(true);
 
     try {
-      if (isRegisterMode) {
+      if (resetToken) {
+        await authAPI.resetPassword(resetToken, password);
+        window.history.replaceState({}, '', window.location.pathname);
+        setResetToken('');
+        setPassword('');
+        toast.success('Password updated. Please sign in with your new password.');
+      } else if (isForgotMode) {
+        const response = await authAPI.requestPasswordReset(email);
+        toast.success(response.data.message);
+        setIsForgotMode(false);
+      } else if (isRegisterMode) {
         if (!name || !email || !password || !phone || !flatNumber) {
           toast.error('Please fill in all resident details');
           setIsSubmitting(false);
@@ -311,57 +326,61 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onSuccess, defaultPortal = '
             )}
 
             {/* Email Field */}
-            <div>
-              <label className="block text-xs font-bold uppercase tracking-wider text-zinc-500 mb-1">
-                {activePortal === 'admin' ? 'Committee Admin Email' : 'Resident Email Address'}
-              </label>
-              <div className="relative">
-                <Mail className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-zinc-400" />
-                <input
-                  type="email"
-                  required
-                  placeholder={
-                    activePortal === 'admin'
-                      ? 'admin@communimart.com or vikram.malhotra@example.com'
-                      : 'priya.sharma@example.com'
-                  }
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  className="w-full pl-9 pr-3 py-2.5 text-xs rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-teal-500"
-                />
+            {!resetToken && (
+              <div>
+                <label className="block text-xs font-bold uppercase tracking-wider text-zinc-500 mb-1">
+                  {activePortal === 'admin' ? 'Committee Admin Email' : 'Resident Email Address'}
+                </label>
+                <div className="relative">
+                  <Mail className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-zinc-400" />
+                  <input
+                    type="email"
+                    required
+                    placeholder={
+                      activePortal === 'admin'
+                        ? 'admin@communimart.com or vikram.malhotra@example.com'
+                        : 'priya.sharma@example.com'
+                    }
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    className="w-full pl-9 pr-3 py-2.5 text-xs rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-teal-500"
+                  />
+                </div>
               </div>
-            </div>
+            )}
 
             {/* Password Field */}
-            <div>
-              <label className="block text-xs font-bold uppercase tracking-wider text-zinc-500 mb-1">
-                Password
-              </label>
-              <div className="relative">
-                <Lock className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-zinc-400" />
-                <input
-                  type={showPassword ? 'text' : 'password'}
-                  required
-                  minLength={isRegisterMode ? 12 : undefined}
-                  placeholder="••••••••"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  className="w-full pl-9 pr-10 py-2.5 text-xs rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-teal-500"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-zinc-600"
-                >
-                  {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                </button>
+            {!isForgotMode && (
+              <div>
+                <label className="block text-xs font-bold uppercase tracking-wider text-zinc-500 mb-1">
+                  {resetToken ? 'New password' : 'Password'}
+                </label>
+                <div className="relative">
+                  <Lock className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-zinc-400" />
+                  <input
+                    type={showPassword ? 'text' : 'password'}
+                    required
+                    minLength={isRegisterMode ? 12 : undefined}
+                    placeholder={resetToken ? 'Choose a new password' : '••••••••'}
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    className="w-full pl-9 pr-10 py-2.5 text-xs rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-teal-500"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword(!showPassword)}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-zinc-600"
+                  >
+                    {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  </button>
+                </div>
+                {isRegisterMode && (
+                  <p className="text-[10px] text-zinc-500 mt-1">
+                    Use at least 12 characters with uppercase, lowercase, and a number.
+                  </p>
+                )}
               </div>
-              {isRegisterMode && (
-                <p className="text-[10px] text-zinc-500 mt-1">
-                  Use at least 12 characters with uppercase, lowercase, and a number.
-                </p>
-              )}
-            </div>
+            )}
 
             {/* Submit Button */}
             <button
@@ -375,19 +394,35 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onSuccess, defaultPortal = '
             >
               <span>
                 {isSubmitting
-                  ? 'Authenticating...'
-                  : isRegisterMode
-                    ? 'Complete Unit Registration'
-                    : activePortal === 'admin'
-                      ? 'Enter Committee Admin Dashboard'
-                      : 'Enter Flat Owner Dashboard'}
+                  ? 'Please wait...'
+                  : resetToken
+                    ? 'Update password'
+                    : isForgotMode
+                      ? 'Send reset link'
+                      : isRegisterMode
+                        ? 'Complete Unit Registration'
+                        : activePortal === 'admin'
+                          ? 'Enter Committee Admin Dashboard'
+                          : 'Enter Flat Owner Dashboard'}
               </span>
               <ArrowRight className="w-4 h-4" />
             </button>
           </form>
 
+          {activePortal === 'resident' && !isRegisterMode && !resetToken && (
+            <div className="text-center">
+              <button
+                type="button"
+                onClick={() => setIsForgotMode((current) => !current)}
+                className="text-xs font-bold text-teal-600 dark:text-teal-400 hover:underline"
+              >
+                {isForgotMode ? 'Back to sign in' : 'Forgot your password?'}
+              </button>
+            </div>
+          )}
+
           {/* Toggle between Login and Register for residents */}
-          {activePortal === 'resident' && (
+          {activePortal === 'resident' && !isForgotMode && !resetToken && (
             <div className="text-center pt-2 border-t border-zinc-100 dark:border-zinc-800">
               <button
                 type="button"

@@ -1,6 +1,9 @@
 import { Order } from '../../models/Order';
 import { Product } from '../../models/Product';
 import { User } from '../../models/User';
+import { Offer } from '../../models/Offer';
+import { NotificationService } from '../notifications/notification.service';
+import { logger } from '../../utils/logger';
 import { OrderStatus, HandoverOption, PaymentMethod } from '../../types';
 
 export class OrderService {
@@ -11,6 +14,7 @@ export class OrderService {
     handoverOption: HandoverOption;
     handoverNote?: string;
     requestedDates?: { startDate?: Date; endDate?: Date };
+    offerId?: string;
   }) {
     const product = await Product.findOne({
       _id: data.productId,
@@ -22,6 +26,20 @@ export class OrderService {
 
     if (product.seller._id.toString() === data.buyerId) {
       throw new Error('You cannot purchase or rent your own listing');
+    }
+
+    const acceptedOffer = data.offerId
+      ? await Offer.findOne({
+          _id: data.offerId,
+          product: product._id,
+          buyer: data.buyerId,
+          seller: product.seller._id,
+          status: 'accepted',
+          order: { $exists: false }
+        })
+      : null;
+    if (data.offerId && !acceptedOffer) {
+      throw new Error('Accepted offer not found or already used');
     }
 
     const reservedProduct = await Product.findOneAndUpdate(
@@ -49,7 +67,8 @@ export class OrderService {
         paymentStatus: 'pending',
         handoverOption: data.handoverOption,
         handoverNote: data.handoverNote || '',
-        totalAmount: product.price,
+        totalAmount: acceptedOffer?.acceptedAmount ?? product.price,
+        offer: acceptedOffer?._id,
         upiReference: upiRef,
         requestedDates: data.requestedDates,
         timeline: [
@@ -66,6 +85,46 @@ export class OrderService {
         { $set: { available: true } }
       );
       throw error;
+    }
+
+    if (acceptedOffer) {
+      const updatedOffer = await Offer.findOneAndUpdate(
+        { _id: acceptedOffer._id, status: 'accepted', order: { $exists: false } },
+        { $set: { status: 'fulfilled', order: order._id } },
+        { new: true }
+      );
+      if (!updatedOffer) {
+        await Order.findByIdAndDelete(order._id);
+        await Product.findOneAndUpdate(
+          { _id: product._id, deletedAt: null, status: { $nin: ['sold', 'archived'] } },
+          { $set: { available: true } }
+        );
+        throw new Error('Accepted offer changed before the order was saved');
+      }
+    }
+
+    try {
+      await NotificationService.create({
+        recipient: product.seller._id.toString(),
+        actor: data.buyerId,
+        type: 'order',
+        title: 'New order request',
+        body: `A neighbor requested ${product.title.slice(0, 100)}`,
+        resourceType: 'order',
+        resourceId: order._id.toString()
+      });
+    } catch (error) {
+      logger.error('notification_create_failed', {
+        type: 'order',
+        message: error instanceof Error ? error.message : 'Unknown error'
+      });
+    }
+    try {
+      await User.updateOne({ _id: data.buyerId }, { $pull: { cart: product._id } });
+    } catch (error) {
+      logger.error('cart_cleanup_failed', {
+        message: error instanceof Error ? error.message : 'Unknown error'
+      });
     }
 
     return Order.findById(order._id)
@@ -149,6 +208,28 @@ export class OrderService {
         { _id: order.product, deletedAt: null, status: { $nin: ['sold', 'archived'] } },
         { $set: { available: true, status: 'active' } }
       );
+    }
+
+    const recipientIds = isAdmin
+      ? [order.buyer.toString(), order.seller.toString()]
+      : [isBuyer ? order.seller.toString() : order.buyer.toString()];
+    for (const recipient of recipientIds) {
+      try {
+        await NotificationService.create({
+          recipient,
+          actor: userId,
+          type: 'order',
+          title: 'Order status updated',
+          body: `Order status changed to ${newStatus}`,
+          resourceType: 'order',
+          resourceId: order._id.toString()
+        });
+      } catch (error) {
+        logger.error('notification_create_failed', {
+          type: 'order',
+          message: error instanceof Error ? error.message : 'Unknown error'
+        });
+      }
     }
 
     return Order.findById(order._id)

@@ -8,6 +8,7 @@ import {
   MessageCircle,
   Radio,
   Heart,
+  ShoppingCart,
   Truck,
   Package,
   Home,
@@ -26,22 +27,25 @@ interface ProductCardProps {
   onSelect: (product: IProduct) => void;
   onOpenChat: (product: IProduct) => void;
   onWishlistChange?: (saved: boolean) => void;
+  onCartChange?: (inCart: boolean) => void;
 }
 
 export const ProductCard: React.FC<ProductCardProps> = ({
   product,
   onSelect,
   onOpenChat,
-  onWishlistChange
+  onWishlistChange,
+  onCartChange
 }) => {
   const { sendItemPing } = useSocket();
   const { user, setUser } = useAuthStore();
   const isWishlisted = user?.wishlist?.includes(product._id) || false;
   const canSave = user?.verificationStatus === 'verified' || user?.role === 'committee_admin';
+  const isInCart = user?.cart?.includes(product._id) || false;
 
   const handlePing = (e: React.MouseEvent) => {
     e.stopPropagation();
-    sendItemPing(product._id, product.seller._id, product.title);
+    sendItemPing(product._id);
   };
 
   const handleChat = (e: React.MouseEvent) => {
@@ -60,6 +64,21 @@ export const ProductCard: React.FC<ProductCardProps> = ({
     } catch (error) {
       toast.error('Unable to update your wishlist. Please try again.');
       console.error('Wishlist update failed', error);
+    }
+  };
+
+  const handleToggleCart = async (event: React.MouseEvent) => {
+    event.stopPropagation();
+    if (!user) return;
+    try {
+      const response = isInCart
+        ? await productsAPI.removeFromCart(product._id)
+        : await productsAPI.addToCart(product._id);
+      setUser({ ...user, cart: response.data.data });
+      onCartChange?.(!isInCart);
+    } catch (error) {
+      toast.error('Unable to update your cart. Please try again.');
+      console.error('Cart update failed', error);
     }
   };
 
@@ -238,7 +257,28 @@ export const ProductCard: React.FC<ProductCardProps> = ({
           </div>
         </div>
 
-        {/* Quick Chat Button */}
+        {/* Quick Actions */}
+        <button
+          onClick={handleToggleCart}
+          disabled={!canSave}
+          className={`p-2 rounded-xl transition active:scale-95 flex items-center space-x-1 text-xs font-semibold ${
+            isInCart
+              ? 'bg-amber-100 dark:bg-amber-950 text-amber-800 dark:text-amber-300'
+              : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300'
+          } disabled:opacity-50`}
+          title={
+            canSave
+              ? isInCart
+                ? 'Remove from cart'
+                : 'Add to cart'
+              : 'Verify your unit to use cart'
+          }
+          aria-label={isInCart ? 'Remove from cart' : 'Add to cart'}
+          aria-pressed={isInCart}
+        >
+          <ShoppingCart className="w-3.5 h-3.5" />
+          <span className="hidden sm:inline">{isInCart ? 'In cart' : 'Cart'}</span>
+        </button>
         <button
           onClick={handleChat}
           className="p-2 rounded-xl bg-teal-50 dark:bg-teal-950/60 text-teal-700 dark:text-teal-300 hover:bg-teal-100 dark:hover:bg-teal-900 transition active:scale-95 flex items-center space-x-1 text-xs font-semibold"

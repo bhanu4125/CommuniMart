@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Building2,
   ShieldCheck,
@@ -12,7 +12,9 @@ import {
   ChevronDown,
   Store,
   Bell,
+  BellRing,
   ShoppingBag,
+  Tag,
   MessageSquareText,
   ShieldAlert,
   UserCheck,
@@ -23,6 +25,8 @@ import {
 } from 'lucide-react';
 import { useAuthStore } from '../stores/useAuthStore';
 import { UserRole } from '../types';
+import { INotification } from '../types';
+import { notificationsAPI } from '../lib/api';
 
 interface NavbarProps {
   activeTab: string;
@@ -48,7 +52,52 @@ export const Navbar: React.FC<NavbarProps> = ({
     logout
   } = useAuthStore();
   const [demoMenuOpen, setDemoMenuOpen] = useState(false);
+  const [notificationMenuOpen, setNotificationMenuOpen] = useState(false);
+  const [notifications, setNotifications] = useState<INotification[]>([]);
+  const [unreadCount, setUnreadCount] = useState(0);
   const demoAuthEnabled = import.meta.env.VITE_DEMO_AUTH_ENABLED === 'true';
+
+  useEffect(() => {
+    if (!user?._id) return;
+    let active = true;
+    const loadNotifications = async () => {
+      try {
+        const response = await notificationsAPI.list();
+        if (active) {
+          setNotifications(response.data.data);
+          setUnreadCount(response.data.unreadCount);
+        }
+      } catch (error) {
+        console.error('Failed to refresh notifications', error);
+      }
+    };
+    void loadNotifications();
+    const interval = window.setInterval(loadNotifications, 60_000);
+    return () => {
+      active = false;
+      window.clearInterval(interval);
+    };
+  }, [user?._id]);
+
+  const openNotification = async (notification: INotification) => {
+    if (!notification.readAt) {
+      try {
+        await notificationsAPI.markRead(notification._id);
+        setNotifications((current) =>
+          current.map((item) =>
+            item._id === notification._id ? { ...item, readAt: new Date().toISOString() } : item
+          )
+        );
+        setUnreadCount((count) => Math.max(0, count - 1));
+      } catch (error) {
+        console.error('Failed to mark notification as read', error);
+      }
+    }
+    if (notification.type === 'order') setActiveTab('orders');
+    if (notification.type === 'offer') setActiveTab('offers');
+    if (notification.type === 'message') setActiveTab('chat');
+    setNotificationMenuOpen(false);
+  };
 
   const demoResidents = [
     {
@@ -151,6 +200,18 @@ export const Navbar: React.FC<NavbarProps> = ({
               <span>Direct Chat</span>
             </button>
 
+            <button
+              onClick={() => setActiveTab('offers')}
+              className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-all flex items-center space-x-1.5 ${
+                activeTab === 'offers'
+                  ? 'bg-teal-50 dark:bg-teal-950/60 text-teal-700 dark:text-teal-300 font-semibold shadow-sm'
+                  : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white hover:bg-zinc-100 dark:hover:bg-zinc-800/60'
+              }`}
+            >
+              <Tag className="w-4 h-4" />
+              <span>Offers</span>
+            </button>
+
             {user?.role === 'committee_admin' && (
               <button
                 onClick={() => setActiveTab('admin')}
@@ -176,6 +237,80 @@ export const Navbar: React.FC<NavbarProps> = ({
               <PlusCircle className="w-4 h-4" />
               <span>Post Listing</span>
             </button>
+
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => setNotificationMenuOpen((current) => !current)}
+                aria-label={`Notifications${unreadCount ? `, ${unreadCount} unread` : ''}`}
+                aria-expanded={notificationMenuOpen}
+                className="relative rounded-lg p-2 text-zinc-500 transition hover:bg-zinc-100 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-white"
+              >
+                {unreadCount ? <BellRing className="h-4 w-4" /> : <Bell className="h-4 w-4" />}
+                {unreadCount > 0 && (
+                  <span className="absolute -right-0.5 -top-0.5 min-w-4 rounded-full bg-rose-600 px-1 text-[9px] font-bold text-white">
+                    {unreadCount > 99 ? '99+' : unreadCount}
+                  </span>
+                )}
+              </button>
+              {notificationMenuOpen && (
+                <div className="absolute right-0 z-50 mt-2 w-80 max-w-[90vw] overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-xl dark:border-zinc-800 dark:bg-zinc-900">
+                  <div className="flex items-center justify-between border-b border-zinc-100 px-3 py-2 dark:border-zinc-800">
+                    <span className="text-xs font-bold">Notifications</span>
+                    {unreadCount > 0 && (
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          try {
+                            await notificationsAPI.markAllRead();
+                            setNotifications((current) =>
+                              current.map((item) => ({
+                                ...item,
+                                readAt: item.readAt || new Date().toISOString()
+                              }))
+                            );
+                            setUnreadCount(0);
+                          } catch (error) {
+                            console.error('Failed to mark notifications as read', error);
+                          }
+                        }}
+                        className="text-[10px] font-semibold text-teal-700 dark:text-teal-300"
+                      >
+                        Mark all read
+                      </button>
+                    )}
+                  </div>
+                  <div className="max-h-96 overflow-y-auto">
+                    {notifications.length === 0 ? (
+                      <p className="p-5 text-center text-xs text-zinc-500">
+                        You are all caught up.
+                      </p>
+                    ) : (
+                      notifications.map((notification) => (
+                        <button
+                          key={notification._id}
+                          type="button"
+                          onClick={() => void openNotification(notification)}
+                          className={`block w-full border-b border-zinc-100 px-3 py-2.5 text-left hover:bg-zinc-50 dark:border-zinc-800 dark:hover:bg-zinc-800/60 ${
+                            notification.readAt ? '' : 'bg-teal-50/70 dark:bg-teal-950/30'
+                          }`}
+                        >
+                          <span className="flex items-center justify-between gap-2 text-xs font-bold">
+                            {notification.title}
+                            {!notification.readAt && (
+                              <span className="h-2 w-2 shrink-0 rounded-full bg-teal-600" />
+                            )}
+                          </span>
+                          <span className="mt-1 block line-clamp-2 text-[11px] text-zinc-500">
+                            {notification.body}
+                          </span>
+                        </button>
+                      ))
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
 
             {/* Privacy Door Mask Toggle */}
             <button

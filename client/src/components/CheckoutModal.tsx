@@ -1,15 +1,15 @@
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { 
-  X, 
-  Truck, 
-  Package, 
-  Home, 
-  QrCode, 
-  Banknote, 
-  ShieldCheck, 
-  Copy, 
-  Check, 
+import {
+  X,
+  Truck,
+  Package,
+  Home,
+  QrCode,
+  Banknote,
+  ShieldCheck,
+  Copy,
+  Check,
   ArrowRight,
   Sparkles
 } from 'lucide-react';
@@ -22,11 +22,19 @@ import { toast } from 'sonner';
 
 interface CheckoutModalProps {
   product: IProduct | null;
+  offerId?: string;
+  negotiatedAmount?: number;
   onClose: () => void;
   onSuccess: (orderId: string) => void;
 }
 
-export const CheckoutModal: React.FC<CheckoutModalProps> = ({ product, onClose, onSuccess }) => {
+export const CheckoutModal: React.FC<CheckoutModalProps> = ({
+  product,
+  offerId,
+  negotiatedAmount,
+  onClose,
+  onSuccess
+}) => {
   const [handoverOption, setHandoverOption] = useState<HandoverOption>('Doorstep Delivery');
   const [handoverNote, setHandoverNote] = useState('');
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('direct_upi');
@@ -35,8 +43,9 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({ product, onClose, 
 
   if (!product) return null;
 
+  const orderAmount = negotiatedAmount ?? product.price;
   const sellerUpi = product.seller?.upiId || 'priyabakes@okhdfcbank';
-  const upiPayLink = `upi://pay?pa=${encodeURIComponent(sellerUpi)}&pn=${encodeURIComponent(product.seller?.name || 'Resident')}&am=${product.price}&cu=INR&tn=${encodeURIComponent(`CommuniMart-${product.title.slice(0, 15)}`)}`;
+  const upiPayLink = `upi://pay?pa=${encodeURIComponent(sellerUpi)}&pn=${encodeURIComponent(product.seller?.name || 'Resident')}&am=${orderAmount}&cu=INR&tn=${encodeURIComponent(`CommuniMart-${product.title.slice(0, 15)}`)}`;
   // High-res QR code generator API for clean SVG rendering
   const qrCodeUrl = `https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(upiPayLink)}`;
 
@@ -55,7 +64,8 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({ product, onClose, 
         productId: product._id,
         paymentMethod,
         handoverOption,
-        handoverNote
+        handoverNote,
+        offerId
       });
 
       if (res.data.success) {
@@ -104,9 +114,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({ product, onClose, 
                 <h3 className="text-lg font-bold text-zinc-900 dark:text-zinc-50">
                   Gated Community Checkout
                 </h3>
-                <p className="text-xs text-zinc-500">
-                  Direct resident exchange in Green Meadows
-                </p>
+                <p className="text-xs text-zinc-500">Direct resident exchange in Green Meadows</p>
               </div>
               <button
                 onClick={onClose}
@@ -119,11 +127,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({ product, onClose, 
             {/* Order Summary Pill */}
             <div className="mt-4 p-3 rounded-2xl bg-teal-50/70 dark:bg-teal-950/40 border border-teal-200/60 dark:border-teal-900/60 flex items-center justify-between">
               <div className="flex items-center space-x-3">
-                <img
-                  src={product.images[0]}
-                  alt=""
-                  className="w-12 h-12 rounded-xl object-cover"
-                />
+                <img src={product.images[0]} alt="" className="w-12 h-12 rounded-xl object-cover" />
                 <div>
                   <h4 className="text-xs font-bold text-zinc-900 dark:text-zinc-100 line-clamp-1">
                     {product.title}
@@ -135,7 +139,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({ product, onClose, 
               </div>
               <div className="text-right">
                 <span className="text-base font-black text-teal-700 dark:text-teal-300">
-                  {formatINR(product.price)}
+                  {formatINR(orderAmount)}
                 </span>
                 {product.listingMode === 'rent' && (
                   <p className="text-[10px] text-zinc-400">/{product.rentDuration}</p>
@@ -186,8 +190,12 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({ product, onClose, 
                           : 'border-zinc-200 dark:border-zinc-800 hover:bg-zinc-50 dark:hover:bg-zinc-800/50'
                       }`}
                     >
-                      <Icon className={`w-4 h-4 mb-1.5 ${isSelected ? 'text-teal-600' : 'text-zinc-500'}`} />
-                      <p className={`text-xs font-bold ${isSelected ? 'text-teal-900 dark:text-teal-200' : 'text-zinc-800 dark:text-zinc-200'}`}>
+                      <Icon
+                        className={`w-4 h-4 mb-1.5 ${isSelected ? 'text-teal-600' : 'text-zinc-500'}`}
+                      />
+                      <p
+                        className={`text-xs font-bold ${isSelected ? 'text-teal-900 dark:text-teal-200' : 'text-zinc-800 dark:text-zinc-200'}`}
+                      >
                         {item.title}
                       </p>
                       <p className="text-[10px] text-zinc-500">{item.desc}</p>
@@ -250,8 +258,12 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({ product, onClose, 
                           : 'border-zinc-200 dark:border-zinc-800 hover:bg-zinc-50 dark:hover:bg-zinc-800/50'
                       }`}
                     >
-                      <Icon className={`w-4 h-4 mb-1.5 ${isSelected ? 'text-teal-600' : 'text-zinc-500'}`} />
-                      <p className={`text-xs font-bold ${isSelected ? 'text-teal-900 dark:text-teal-200' : 'text-zinc-800 dark:text-zinc-200'}`}>
+                      <Icon
+                        className={`w-4 h-4 mb-1.5 ${isSelected ? 'text-teal-600' : 'text-zinc-500'}`}
+                      />
+                      <p
+                        className={`text-xs font-bold ${isSelected ? 'text-teal-900 dark:text-teal-200' : 'text-zinc-800 dark:text-zinc-200'}`}
+                      >
                         {item.title}
                       </p>
                       <p className="text-[10px] text-zinc-500">{item.desc}</p>
@@ -261,7 +273,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({ product, onClose, 
               </div>
 
               {/* UPI Dynamic Interactive Section */}
-              {paymentMethod === 'direct_upi' && product.price > 0 && (
+              {paymentMethod === 'direct_upi' && orderAmount > 0 && (
                 <div className="p-4 rounded-2xl bg-zinc-50 dark:bg-zinc-800/70 border border-zinc-200 dark:border-zinc-700 flex flex-col sm:flex-row items-center gap-4">
                   <div className="w-28 h-28 bg-white p-2 rounded-xl shadow-md border border-zinc-200 shrink-0 flex items-center justify-center">
                     <img
@@ -287,11 +299,19 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({ product, onClose, 
                         className="p-1 rounded hover:bg-zinc-200 dark:hover:bg-zinc-700 text-zinc-500 transition"
                         title="Copy UPI ID"
                       >
-                        {copiedUpi ? <Check className="w-4 h-4 text-emerald-600" /> : <Copy className="w-4 h-4" />}
+                        {copiedUpi ? (
+                          <Check className="w-4 h-4 text-emerald-600" />
+                        ) : (
+                          <Copy className="w-4 h-4" />
+                        )}
                       </button>
                     </div>
                     <p className="text-[10px] text-zinc-500">
-                      Amount: <span className="font-bold text-zinc-700 dark:text-zinc-300">{formatINR(product.price)}</span> • Ref: CommuniMart Society Order
+                      Amount:{' '}
+                      <span className="font-bold text-zinc-700 dark:text-zinc-300">
+                        {formatINR(orderAmount)}
+                      </span>{' '}
+                      • Ref: CommuniMart Society Order
                     </p>
                   </div>
                 </div>
@@ -303,7 +323,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({ product, onClose, 
               <div>
                 <p className="text-xs text-zinc-400">Total payable</p>
                 <p className="text-xl font-black text-teal-700 dark:text-teal-400">
-                  {formatINR(product.price)}
+                  {formatINR(orderAmount)}
                 </p>
               </div>
 
@@ -322,4 +342,3 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({ product, onClose, 
     </AnimatePresence>
   );
 };
-

@@ -21,13 +21,16 @@ import { adminAPI, productsAPI, noticesAPI } from '../lib/api';
 import { formatINR, formatDate } from '../lib/utils';
 import { sounds } from '../lib/sound';
 import { toast } from 'sonner';
+import { AdminCategoriesPanel } from '../components/AdminCategoriesPanel';
 
 export const AdminDashboardPage: React.FC = () => {
   const [stats, setStats] = useState<any>(null);
   const [residents, setResidents] = useState<IUser[]>([]);
   const [allListings, setAllListings] = useState<IProduct[]>([]);
   const [isLoading, setIsLoading] = useState(true);
-  const [adminTab, setAdminTab] = useState<'verification' | 'listings' | 'blocks'>('verification');
+  const [adminTab, setAdminTab] = useState<'verification' | 'listings' | 'blocks' | 'categories'>(
+    'verification'
+  );
   const [filterStatus, setFilterStatus] = useState<string>('all');
 
   useEffect(() => {
@@ -253,6 +256,19 @@ export const AdminDashboardPage: React.FC = () => {
             >
               Block Distribution
             </button>
+            <button
+              onClick={() => {
+                setAdminTab('categories');
+                sounds.playPop();
+              }}
+              className={`px-4 py-2 rounded-xl text-xs font-bold transition ${
+                adminTab === 'categories'
+                  ? 'bg-amber-600 text-white shadow-sm'
+                  : 'text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800'
+              }`}
+            >
+              Categories
+            </button>
           </div>
 
           {/* Filter for verification */}
@@ -457,6 +473,8 @@ export const AdminDashboardPage: React.FC = () => {
             </div>
           </div>
         )}
+
+        {adminTab === 'categories' && <AdminCategoriesPanel />}
       </div>
     </div>
   );

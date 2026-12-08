@@ -1,20 +1,21 @@
-import React, { useState, useEffect, useRef } from 'react';
-import { 
-  MessageSquare, 
-  Send, 
-  Sparkles, 
-  MapPin, 
-  ShieldCheck, 
-  CheckCheck, 
+import React, { useState, useEffect, useRef, useCallback } from 'react';
+import {
+  MessageSquare,
+  Send,
+  Sparkles,
+  MapPin,
+  ShieldCheck,
+  CheckCheck,
   Search,
   UserCheck
 } from 'lucide-react';
-import { IUser, IMessage } from '../types';
+import { IUser, IMessage, IBlockedUser } from '../types';
 import { chatAPI } from '../lib/api';
 import { useAuthStore } from '../stores/useAuthStore';
 import { useSocket } from '../context/SocketContext';
 import { formatDate } from '../lib/utils';
 import { sounds } from '../lib/sound';
+import { toast } from 'sonner';
 
 const QUICK_REPLIES = [
   'Is this still available?',
@@ -32,42 +33,11 @@ export const MessagesPage: React.FC = () => {
   const [text, setText] = useState('');
   const [isLoadingList, setIsLoadingList] = useState(true);
   const [isLoadingMessages, setIsLoadingMessages] = useState(false);
+  const [blockedUsers, setBlockedUsers] = useState<IBlockedUser[]>([]);
+  const [showBlockedUsers, setShowBlockedUsers] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
-    fetchConversations();
-  }, []);
-
-  useEffect(() => {
-    if (activeContact?._id) {
-      loadMessages(activeContact._id);
-    }
-  }, [activeContact?._id]);
-
-  useEffect(() => {
-    if (!socket) return;
-
-    const handleNewMessage = (msg: IMessage) => {
-      if (
-        (msg.sender._id === activeContact?._id && msg.recipient._id === user?._id) ||
-        (msg.sender._id === user?._id && msg.recipient._id === activeContact?._id)
-      ) {
-        setMessages((prev) => [...prev, msg]);
-        setTimeout(scrollToBottom, 50);
-      }
-      fetchConversations();
-    };
-
-    socket.on('new_message', handleNewMessage);
-    socket.on('message_sent', handleNewMessage);
-
-    return () => {
-      socket.off('new_message', handleNewMessage);
-      socket.off('message_sent', handleNewMessage);
-    };
-  }, [socket, activeContact?._id, user?._id]);
-
-  const fetchConversations = async () => {
+  const fetchConversations = useCallback(async () => {
     try {
       setIsLoadingList(true);
       const res = await chatAPI.getConversations();
@@ -82,9 +52,9 @@ export const MessagesPage: React.FC = () => {
     } finally {
       setIsLoadingList(false);
     }
-  };
+  }, [activeContact]);
 
-  const loadMessages = async (contactId: string) => {
+  const loadMessages = useCallback(async (contactId: string) => {
     try {
       setIsLoadingMessages(true);
       const res = await chatAPI.getMessages(contactId);
@@ -96,6 +66,72 @@ export const MessagesPage: React.FC = () => {
       console.error('Failed to load messages', err);
     } finally {
       setIsLoadingMessages(false);
+    }
+  }, []);
+
+  const fetchBlockedUsers = useCallback(async () => {
+    try {
+      const response = await chatAPI.listBlockedUsers();
+      setBlockedUsers(response.data.data);
+    } catch (error) {
+      console.error('Failed to load blocked residents', error);
+    }
+  }, []);
+
+  useEffect(() => {
+    void fetchConversations();
+    void fetchBlockedUsers();
+  }, [fetchConversations, fetchBlockedUsers]);
+
+  useEffect(() => {
+    if (activeContact?._id) void loadMessages(activeContact._id);
+  }, [activeContact?._id, loadMessages]);
+
+  useEffect(() => {
+    if (!socket) return;
+
+    const handleNewMessage = (msg: IMessage) => {
+      if (
+        (msg.sender._id === activeContact?._id && msg.recipient._id === user?._id) ||
+        (msg.sender._id === user?._id && msg.recipient._id === activeContact?._id)
+      ) {
+        setMessages((prev) => [...prev, msg]);
+        setTimeout(scrollToBottom, 50);
+      }
+      void fetchConversations();
+    };
+
+    socket.on('new_message', handleNewMessage);
+    socket.on('message_sent', handleNewMessage);
+
+    return () => {
+      socket.off('new_message', handleNewMessage);
+      socket.off('message_sent', handleNewMessage);
+    };
+  }, [socket, activeContact?._id, user?._id, fetchConversations]);
+
+  const blockActiveContact = async () => {
+    if (!activeContact) return;
+    if (!window.confirm(`Block messages from ${activeContact.name}?`)) return;
+    try {
+      await chatAPI.blockUser(activeContact._id);
+      toast.success(`${activeContact.name} blocked`);
+      setActiveContact(null);
+      setMessages([]);
+      await Promise.all([fetchConversations(), fetchBlockedUsers()]);
+    } catch (error: any) {
+      toast.error(error.response?.data?.message || 'Unable to block this resident');
+    }
+  };
+
+  const unblockUser = async (contact: IBlockedUser) => {
+    try {
+      await chatAPI.unblockUser(contact._id);
+      setBlockedUsers((current) => current.filter((blocked) => blocked._id !== contact._id));
+      toast.success(`${contact.name} unblocked`);
+      void fetchConversations();
+    } catch (error: any) {
+      toast.error(error.response?.data?.message || 'Unable to unblock this resident');
     }
   };
 
@@ -111,7 +147,6 @@ export const MessagesPage: React.FC = () => {
 
     if (socket) {
       socket.emit('send_message', {
-        senderId: user._id,
         recipientId: activeContact._id,
         text: msgText.trim(),
         isQuickReply: !!customText
@@ -140,14 +175,48 @@ export const MessagesPage: React.FC = () => {
           <p className="text-[11px] text-zinc-500 mt-0.5">
             Instant neighbor coordination & pickup chat
           </p>
+          <button
+            type="button"
+            onClick={() => setShowBlockedUsers((current) => !current)}
+            className="mt-2 text-[11px] font-semibold text-teal-700 dark:text-teal-300"
+          >
+            {showBlockedUsers
+              ? 'Back to conversations'
+              : `Blocked residents (${blockedUsers.length})`}
+          </button>
         </div>
 
         {/* Conversations List */}
         <div className="flex-1 overflow-y-auto divide-y divide-zinc-100 dark:divide-zinc-800/60">
-          {isLoadingList ? (
+          {showBlockedUsers ? (
+            blockedUsers.length === 0 ? (
+              <p className="p-5 text-center text-xs text-zinc-500">No blocked residents.</p>
+            ) : (
+              blockedUsers.map((contact) => (
+                <div key={contact._id} className="flex items-center justify-between gap-2 p-3">
+                  <div className="min-w-0">
+                    <p className="truncate text-xs font-bold">{contact.name}</p>
+                    <p className="text-[10px] text-zinc-500">
+                      {contact.block} · {contact.flatNumber}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => void unblockUser(contact)}
+                    className="rounded-lg border border-teal-300 px-2 py-1 text-[10px] font-bold text-teal-700"
+                  >
+                    Unblock
+                  </button>
+                </div>
+              ))
+            )
+          ) : isLoadingList ? (
             <div className="p-4 space-y-3">
               {[1, 2, 3].map((i) => (
-                <div key={i} className="h-14 bg-zinc-200 dark:bg-zinc-800 rounded-xl animate-pulse" />
+                <div
+                  key={i}
+                  className="h-14 bg-zinc-200 dark:bg-zinc-800 rounded-xl animate-pulse"
+                />
               ))}
             </div>
           ) : conversations.length === 0 ? (
@@ -176,7 +245,10 @@ export const MessagesPage: React.FC = () => {
                 >
                   <div className="relative shrink-0">
                     <img
-                      src={contact.avatar || 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=100'}
+                      src={
+                        contact.avatar ||
+                        'https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=100'
+                      }
                       alt=""
                       className="w-11 h-11 rounded-full object-cover ring-2 ring-teal-500"
                     />
@@ -215,7 +287,10 @@ export const MessagesPage: React.FC = () => {
             <div className="p-4 border-b border-zinc-200 dark:border-zinc-800 flex items-center justify-between">
               <div className="flex items-center space-x-3">
                 <img
-                  src={activeContact.avatar || 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=100'}
+                  src={
+                    activeContact.avatar ||
+                    'https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=100'
+                  }
                   alt=""
                   className="w-10 h-10 rounded-full object-cover ring-2 ring-teal-500"
                 />
@@ -226,9 +301,17 @@ export const MessagesPage: React.FC = () => {
                   </h3>
                   <p className="text-[11px] text-zinc-500 flex items-center">
                     <MapPin className="w-3 h-3 mr-0.5 text-teal-600" />
-                    {activeContact.block} • {activeContact.hideFlatNumber ? 'Door Masked' : activeContact.flatNumber}
+                    {activeContact.block} •{' '}
+                    {activeContact.hideFlatNumber ? 'Door Masked' : activeContact.flatNumber}
                   </p>
                 </div>
+                <button
+                  type="button"
+                  onClick={() => void blockActiveContact()}
+                  className="rounded-lg border border-rose-300 px-2.5 py-1.5 text-[10px] font-bold text-rose-700"
+                >
+                  Block resident
+                </button>
               </div>
 
               {activeContact.badges && activeContact.badges.length > 0 && (
@@ -271,9 +354,7 @@ export const MessagesPage: React.FC = () => {
                         {m.text}
                       </div>
                       <div className="flex items-center space-x-1 mt-0.5 px-1">
-                        <span className="text-[9px] text-zinc-400">
-                          {formatDate(m.createdAt)}
-                        </span>
+                        <span className="text-[9px] text-zinc-400">{formatDate(m.createdAt)}</span>
                         {isMe && <CheckCheck className="w-3 h-3 text-teal-600" />}
                       </div>
                     </div>
@@ -334,4 +415,3 @@ export const MessagesPage: React.FC = () => {
     </div>
   );
 };
-

@@ -150,3 +150,8 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     set({ isSoundEnabled: res });
   }
 }));
+
+window.addEventListener('communimart:session-expired', () => {
+  localStorage.removeItem('communimart_token');
+  useAuthStore.setState({ user: null, token: null });
+});

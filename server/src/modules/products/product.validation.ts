@@ -1,16 +1,7 @@
 import { z } from 'zod';
 
 const listingModeSchema = z.enum(['sell', 'rent', 'giveaway']);
-export const categorySchema = z.enum([
-  'Fresh Home Bakes & Meals',
-  'Pre-loved Electronics',
-  'Home & Furniture',
-  'Kids & Toys',
-  'Skill Exchange & Services',
-  'Garden & Plants',
-  'Books & Hobbies',
-  'Tools & Utilities'
-]);
+export const categorySchema = z.string().trim().min(2).max(60);
 export const conditionSchema = z.enum(['Brand New', 'Like New', 'Good', 'Fair']);
 const handoverOptionSchema = z.enum([
   'Doorstep Delivery',
@@ -20,8 +11,14 @@ const handoverOptionSchema = z.enum([
 const imageUrlSchema = z
   .string()
   .max(2048)
-  .url()
-  .refine((value) => new URL(value).protocol === 'https:', 'Listing images must use HTTPS');
+  .refine((value) => {
+    if (/^\/api\/uploads\/[a-f\d-]{36}\.webp$/i.test(value)) return true;
+    try {
+      return new URL(value).protocol === 'https:';
+    } catch {
+      return false;
+    }
+  }, 'Listing images must use HTTPS or a valid uploaded image path');
 
 const productFields = {
   title: z.string().trim().min(1).max(120),
