@@ -26,6 +26,10 @@ export class NotificationService {
     return { notifications, unreadCount };
   }
 
+  static async getUnreadCount(userId: string): Promise<number> {
+    return Notification.countDocuments({ recipient: userId, readAt: null });
+  }
+
   static async markRead(userId: string, notificationId: string) {
     const notification = await Notification.findOneAndUpdate(
       { _id: notificationId, recipient: userId },

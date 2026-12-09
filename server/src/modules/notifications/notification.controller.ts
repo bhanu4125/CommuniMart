@@ -18,6 +18,19 @@ export class NotificationController {
     }
   }
 
+  static async unreadCount(req: AuthRequest, res: Response): Promise<void> {
+    if (!req.user) {
+      res.status(401).json({ success: false, message: 'Authentication required' });
+      return;
+    }
+    try {
+      const unreadCount = await NotificationService.getUnreadCount(req.user._id.toString());
+      res.json({ success: true, unreadCount });
+    } catch (error: any) {
+      res.status(500).json({ success: false, message: error.message });
+    }
+  }
+
   static async markRead(req: AuthRequest, res: Response): Promise<void> {
     if (!req.user) {
       res.status(401).json({ success: false, message: 'Authentication required' });
