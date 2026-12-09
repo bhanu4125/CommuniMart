@@ -1,10 +1,11 @@
 import http from 'http';
 import app from './app';
 import { connectDB } from './config/db';
+import { env } from './config/env';
 import { initSocketServer } from './socket/socketServer';
 
-const PORT = process.env.PORT || 5000;
-const CLIENT_URL = process.env.CLIENT_URL || 'http://localhost:5173';
+const PORT = env.PORT;
+const CLIENT_URL = env.CLIENT_URL;
 
 const startServer = async () => {
   await connectDB();
