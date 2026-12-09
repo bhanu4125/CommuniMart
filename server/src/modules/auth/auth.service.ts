@@ -153,6 +153,36 @@ export class AuthService {
     return user;
   }
 
+  static async updateAddress(
+    userId: string,
+    data: {
+      phase?: string;
+      block: string;
+      flatNumber: string;
+      hideFlatNumber?: boolean;
+    }
+  ) {
+    const updateFields: Record<string, unknown> = {
+      block: data.block.trim(),
+      flatNumber: data.flatNumber.trim()
+    };
+    if (data.phase !== undefined) {
+      updateFields.phase = data.phase.trim();
+    }
+    if (data.hideFlatNumber !== undefined) {
+      updateFields.hideFlatNumber = data.hideFlatNumber;
+    }
+
+    const user = await User.findByIdAndUpdate(
+      userId,
+      { $set: updateFields },
+      { new: true, runValidators: true }
+    ).select('-passwordHash -tokenVersion');
+
+    if (!user) throw new Error('User not found');
+    return user;
+  }
+
   static async demoLogin(role: UserRole = 'resident') {
     if (process.env.NODE_ENV === 'production' || process.env.DEMO_AUTH_ENABLED !== 'true') {
       throw new Error('Demo authentication is disabled');
