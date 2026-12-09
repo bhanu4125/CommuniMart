@@ -12,6 +12,8 @@ import adminRoutes from './modules/admin/admin.routes';
 import { healthCheckHandler } from './modules/health';
 import { errorHandler } from './middleware/errorHandler';
 import { requestLogger } from './middleware/requestLogger';
+import { apiLimiter } from './middleware/rateLimiter';
+import { mongoSanitizeMiddleware } from './middleware/mongoSanitize';
 
 dotenv.config();
 
@@ -37,6 +39,8 @@ app.use(
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 app.use(cookieParser());
+app.use(mongoSanitizeMiddleware);
+app.use('/api', apiLimiter);
 
 // API Routes
 app.use('/api/auth', authRoutes);
