@@ -108,3 +108,18 @@ You can use the **1-Click Resident Switcher** in the top navigation bar to test 
 4. **Sneha Patel** (`Tower A-303`) — **New Resident (Pending Approval)**
    - Test committee approval workflow from Vikram's Admin panel!
 
+---
+
+## ✅ Local Verification & Contributing
+
+Before opening a pull request, verify typechecking and the production build:
+
+```bash
+cd server && npx tsc --noEmit
+cd ../client && npx tsc --noEmit
+cd .. && npm run build
+```
+
+See [CONTRIBUTING.md](./CONTRIBUTING.md) for branch naming, Conventional Commit rules, and the pull request checklist.
+
+
