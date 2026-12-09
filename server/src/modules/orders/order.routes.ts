@@ -10,6 +10,7 @@ router.post('/', requireVerifiedResident, OrderController.create);
 router.get('/my-orders', OrderController.getMyOrders);
 router.get('/:id', OrderController.getById);
 router.patch('/:id/status', requireVerifiedResident, OrderController.updateStatus);
+router.post('/:id/cancel', requireVerifiedResident, OrderController.cancel);
 router.patch('/:id/pay', requireVerifiedResident, OrderController.confirmPayment);
 router.post('/:id/review', requireVerifiedResident, OrderController.submitReview);
 

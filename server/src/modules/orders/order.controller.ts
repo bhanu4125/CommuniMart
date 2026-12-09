@@ -106,4 +106,22 @@ export class OrderController {
       res.status(400).json({ success: false, message: error.message });
     }
   }
+
+  static async cancel(req: AuthRequest, res: Response): Promise<void> {
+    try {
+      if (!req.user) {
+        res.status(401).json({ success: false, message: 'Authentication required' });
+        return;
+      }
+      const order = await OrderService.cancelOrder(
+        req.user._id.toString(),
+        req.params.id as string,
+        req.body?.reason,
+        req.user.role
+      );
+      res.json({ success: true, data: order });
+    } catch (error: any) {
+      res.status(400).json({ success: false, message: error.message });
+    }
+  }
 }
