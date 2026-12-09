@@ -1,7 +1,11 @@
 import { Request, Response } from 'express';
 import { ProductQueryError, ProductService } from './product.service';
 import { AuthRequest } from '../../middleware/auth';
-import { ImageUploadValidationError, saveListingImage } from './imageUpload';
+import {
+  generateSignedUploadParams,
+  ImageUploadValidationError,
+  saveListingImage
+} from './imageUpload';
 import multer from 'multer';
 
 export class ProductController {
@@ -93,6 +97,19 @@ export class ProductController {
         message: status === 400 ? (error as Error).message : 'Image upload failed'
       });
     }
+  }
+
+  static async getSignedUploadUrl(req: AuthRequest, res: Response): Promise<void> {
+    if (!req.user) {
+      res.status(401).json({ success: false, message: 'Authentication required' });
+      return;
+    }
+    const { folder, publicId } = req.body || {};
+    const signed = generateSignedUploadParams({
+      folder: typeof folder === 'string' ? folder : undefined,
+      publicId: typeof publicId === 'string' ? publicId : undefined
+    });
+    res.json({ success: true, data: signed });
   }
 
   static async getWishlist(req: AuthRequest, res: Response): Promise<void> {

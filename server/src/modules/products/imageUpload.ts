@@ -1,4 +1,4 @@
-import { randomUUID } from 'crypto';
+import { createHash, createHmac, randomUUID } from 'crypto';
 import { mkdir, writeFile } from 'fs/promises';
 import path from 'path';
 import multer from 'multer';
@@ -82,4 +82,60 @@ export const saveListingImage = async (file: Express.Multer.File): Promise<strin
   const filename = `${randomUUID()}.webp`;
   await writeFile(path.join(uploadDirectory, filename), compressed, { flag: 'wx' });
   return `/api/uploads/${filename}`;
+};
+
+export interface SignedUploadResponse {
+  provider: 'cloudinary' | 'local';
+  uploadUrl: string;
+  signature: string;
+  timestamp: number;
+  folder: string;
+  publicId: string;
+  cloudName?: string;
+  apiKey?: string;
+}
+
+export const generateSignedUploadParams = (options?: {
+  folder?: string;
+  publicId?: string;
+  timestamp?: number;
+}): SignedUploadResponse => {
+  const timestamp = options?.timestamp ?? Math.floor(Date.now() / 1000);
+  const folder = (options?.folder || 'communimart/listings').replace(/[^a-zA-Z0-9/_-]/g, '');
+  const publicId = (options?.publicId || `listing_${randomUUID()}`).replace(/[^a-zA-Z0-9_-]/g, '');
+
+  const cloudName = process.env.CLOUDINARY_CLOUD_NAME;
+  const apiKey = process.env.CLOUDINARY_API_KEY;
+  const apiSecret = process.env.CLOUDINARY_API_SECRET;
+
+  if (cloudName && apiKey && apiSecret) {
+    const paramsToSign = `folder=${folder}&public_id=${publicId}&timestamp=${timestamp}${apiSecret}`;
+    const signature = createHash('sha1').update(paramsToSign).digest('hex');
+
+    return {
+      provider: 'cloudinary',
+      uploadUrl: `https://api.cloudinary.com/v1_1/${cloudName}/image/upload`,
+      signature,
+      timestamp,
+      folder,
+      publicId,
+      cloudName,
+      apiKey
+    };
+  }
+
+  const signingSecret =
+    process.env.JWT_SECRET || 'super_secret_communimart_jwt_key_2025_society_token_secure';
+  const signature = createHmac('sha256', signingSecret)
+    .update(`${folder}:${publicId}:${timestamp}`)
+    .digest('hex');
+
+  return {
+    provider: 'local',
+    uploadUrl: '/api/products/images',
+    signature,
+    timestamp,
+    folder,
+    publicId
+  };
 };

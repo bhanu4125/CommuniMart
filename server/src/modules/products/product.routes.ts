@@ -19,6 +19,12 @@ router.post(
   listingImageUpload,
   ProductController.uploadImages
 );
+router.post(
+  '/images/sign',
+  authenticate,
+  requireVerifiedResident,
+  ProductController.getSignedUploadUrl
+);
 router.get('/:id', ProductController.getById);
 router.post('/', authenticate, requireVerifiedResident, ProductController.create);
 router.put('/:id', authenticate, requireVerifiedResident, ProductController.update);
