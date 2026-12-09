@@ -12,6 +12,16 @@ export class NoticeController {
     }
   }
 
+  static async listBanners(req: Request, res: Response): Promise<void> {
+    try {
+      const limit = req.query.limit ? Number(req.query.limit) : 5;
+      const banners = await NoticeService.listUrgentBanners(Number.isFinite(limit) ? limit : 5);
+      res.json({ success: true, count: banners.length, data: banners });
+    } catch (error: any) {
+      res.status(500).json({ success: false, message: error.message });
+    }
+  }
+
   static async create(req: AuthRequest, res: Response): Promise<void> {
     try {
       if (!req.user) {

@@ -14,12 +14,15 @@ export class NoticeService {
     return notices;
   }
 
-  static async createNotice(userId: string, data: {
-    title: string;
-    description: string;
-    category: 'Request / Borrow' | 'Flash Sale / Treat' | 'Notice / Alert' | 'Skill Offer';
-    urgency?: 'normal' | 'urgent';
-  }) {
+  static async createNotice(
+    userId: string,
+    data: {
+      title: string;
+      description: string;
+      category: 'Request / Borrow' | 'Flash Sale / Treat' | 'Notice / Alert' | 'Skill Offer';
+      urgency?: 'normal' | 'urgent';
+    }
+  ) {
     const notice = await Notice.create({
       author: userId,
       title: data.title,
@@ -44,5 +47,16 @@ export class NoticeService {
 
     return notice;
   }
-}
 
+  static async listUrgentBanners(limit = 5) {
+    const safeLimit = Math.min(Math.max(1, limit), 20);
+    return Notice.find({
+      resolved: false,
+      $or: [{ urgency: 'urgent' }, { category: 'Flash Sale / Treat' }]
+    })
+      .populate('author', 'name avatar block role')
+      .sort({ urgency: -1, createdAt: -1 })
+      .limit(safeLimit)
+      .lean();
+  }
+}
