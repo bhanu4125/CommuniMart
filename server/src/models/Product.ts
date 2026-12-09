@@ -42,6 +42,8 @@ const ProductSchema = new Schema<IProductDocument>(
     block: { type: String, required: true },
     tags: { type: [String], default: [] },
     views: { type: Number, default: 0 },
+    averageRating: { type: Number, default: 0, min: 0, max: 5 },
+    reviewCount: { type: Number, default: 0, min: 0 },
     featured: { type: Boolean, default: false }
   },
   { timestamps: true }
