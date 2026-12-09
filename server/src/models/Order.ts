@@ -1,12 +1,26 @@
 import mongoose, { Schema, Document } from 'mongoose';
 import { IOrder } from '../types';
 
+export type DeliveryMode = 'doorstep' | 'main_gate_pickup' | 'seller_flat_pickup';
+export type DeliverySlot = 'morning' | 'evening';
+
+export const resolveDeliveryMode = (handoverOption: string): DeliveryMode => {
+  if (handoverOption === 'Doorstep Delivery') return 'doorstep';
+  if (handoverOption === 'Club House / Security Gate Drop-box') return 'main_gate_pickup';
+  return 'seller_flat_pickup';
+};
+
 export interface IOrderDocument
   extends Omit<IOrder, '_id' | 'product' | 'buyer' | 'seller' | 'offer'>, Document {
   product: mongoose.Types.ObjectId;
   buyer: mongoose.Types.ObjectId;
   seller: mongoose.Types.ObjectId;
   offer?: mongoose.Types.ObjectId;
+  communityId?: mongoose.Types.ObjectId;
+  quantity: number;
+  deliveryMode: DeliveryMode;
+  deliverySlot: DeliverySlot;
+  gatePassCode?: string;
 }
 
 const OrderSchema = new Schema<IOrderDocument>(
@@ -39,6 +53,19 @@ const OrderSchema = new Schema<IOrderDocument>(
       ],
       required: true
     },
+    deliveryMode: {
+      type: String,
+      enum: ['doorstep', 'main_gate_pickup', 'seller_flat_pickup'],
+      default: 'doorstep'
+    },
+    deliverySlot: {
+      type: String,
+      enum: ['morning', 'evening'],
+      default: 'evening'
+    },
+    quantity: { type: Number, default: 1, min: 1 },
+    communityId: { type: Schema.Types.ObjectId, ref: 'Community', index: true },
+    gatePassCode: { type: String, trim: true },
     handoverNote: { type: String, default: '' },
     totalAmount: { type: Number, required: true },
     upiReference: { type: String },
