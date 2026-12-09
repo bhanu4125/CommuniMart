@@ -7,6 +7,7 @@ const router = Router();
 
 router.get('/', ProductController.list);
 router.get('/wishlist', authenticate, ProductController.getWishlist);
+router.delete('/wishlist', authenticate, ProductController.clearWishlist);
 router.get('/cart', authenticate, ProductController.getCart);
 router.get('/recently-viewed', authenticate, ProductController.getRecentlyViewed);
 router.post('/:id/viewed', authenticate, ProductController.recordRecentlyViewed);
@@ -30,6 +31,12 @@ router.patch(
   ProductController.toggleAvailability
 );
 router.patch(
+  '/:id/wishlist',
+  authenticate,
+  requireVerifiedResident,
+  ProductController.toggleWishlist
+);
+router.post(
   '/:id/wishlist',
   authenticate,
   requireVerifiedResident,

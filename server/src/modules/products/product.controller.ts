@@ -102,9 +102,27 @@ export class ProductController {
         return;
       }
       const products = await ProductService.getWishlist(req.user._id.toString());
-      res.json({ success: true, count: products.length, data: products });
+      res.json({
+        success: true,
+        count: products.length,
+        data: products,
+        ids: products.map((item: any) => item._id?.toString())
+      });
     } catch (error: any) {
       res.status(500).json({ success: false, message: error.message });
+    }
+  }
+
+  static async clearWishlist(req: AuthRequest, res: Response): Promise<void> {
+    try {
+      if (!req.user) {
+        res.status(401).json({ success: false, message: 'Authentication required' });
+        return;
+      }
+      const result = await ProductService.clearWishlist(req.user._id.toString());
+      res.json({ success: true, data: result });
+    } catch (error: any) {
+      res.status(400).json({ success: false, message: error.message });
     }
   }
 
