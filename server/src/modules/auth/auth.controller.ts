@@ -1,5 +1,6 @@
 import { Request, Response } from 'express';
 import { AuthService } from './auth.service';
+import { registerSchema } from './auth.validation';
 import { AuthRequest } from '../../middleware/auth';
 
 const cookieOptions = {
@@ -12,11 +13,25 @@ const cookieOptions = {
 export class AuthController {
   static async register(req: Request, res: Response): Promise<void> {
     try {
-      const { user, token } = await AuthService.register(req.body);
+      const parsed = registerSchema.safeParse(req.body);
+      if (!parsed.success) {
+        res.status(400).json({
+          success: false,
+          message: parsed.error.issues[0]?.message || 'Invalid registration details',
+          errors: parsed.error.issues.map((issue) => ({
+            field: issue.path.join('.'),
+            message: issue.message
+          }))
+        });
+        return;
+      }
+
+      const { user, token } = await AuthService.register(parsed.data);
       res.cookie('token', token, cookieOptions);
       res.status(201).json({ success: true, user, token });
     } catch (error: any) {
-      res.status(400).json({ success: false, message: error.message });
+      const status = error.message?.includes('already exists') ? 409 : 400;
+      res.status(status).json({ success: false, message: error.message });
     }
   }
 

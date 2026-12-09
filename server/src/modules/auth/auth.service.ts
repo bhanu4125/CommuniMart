@@ -27,22 +27,25 @@ export class AuthService {
       throw new Error('A resident with this email already exists');
     }
 
-    const salt = await bcrypt.genSalt(10);
+    const salt = await bcrypt.genSalt(12);
     const passwordHash = await bcrypt.hash(data.password, salt);
+
+    const safeRole: UserRole =
+      data.role === 'verified_seller' ? 'verified_seller' : 'resident';
 
     // Auto verify if valid society invite code or standard demo
     const isAutoVerified = data.verificationCode === 'COMMUNITY2025' || !data.verificationCode;
 
     const user = await User.create({
-      name: data.name,
-      email: data.email.toLowerCase(),
+      name: data.name.trim(),
+      email: data.email.trim().toLowerCase(),
       passwordHash,
-      phone: data.phone,
+      phone: data.phone.trim(),
       phase: data.phase || 'Phase 1 - Green Meadows',
-      block: data.block,
-      flatNumber: data.flatNumber,
+      block: data.block.trim(),
+      flatNumber: data.flatNumber.trim(),
       hideFlatNumber: data.hideFlatNumber ?? false,
-      role: data.role || 'resident',
+      role: safeRole,
       verificationStatus: isAutoVerified ? 'verified' : 'pending',
       verificationCode: data.verificationCode,
       upiId: data.upiId || `${data.phone}@upi`,
