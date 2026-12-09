@@ -6,17 +6,41 @@ on:
   pull_request:
     branches: [ main ]
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  build:
+  lint-and-build:
+    name: Typecheck, Lint, Test & Build
     runs-on: ubuntu-latest
+
     steps:
-      - uses: actions/checkout@v4
-      - name: Use Node.js 20.x
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20.x
         uses: actions/setup-node@v4
         with:
           node-version: 20.x
           cache: 'npm'
-      - run: npm install
-      - run: npm install --prefix server
-      - run: npm install --prefix client
-      - run: npm run build
+
+      - name: Install workspace dependencies
+        run: |
+          npm install
+          npm install --prefix server
+          npm install --prefix client
+
+      - name: Run ESLint (if configured)
+        run: npm run lint --if-present
+
+      - name: Typecheck server and client
+        run: |
+          (cd server && npx tsc --noEmit)
+          (cd client && npx tsc --noEmit)
+
+      - name: Run server unit tests
+        run: (cd server && npx tsx --test src/tests/auth.test.ts)
+
+      - name: Build server and client
+        run: npm run build
