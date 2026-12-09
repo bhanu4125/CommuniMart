@@ -8,6 +8,13 @@ export const signToken = (id: string): string => {
   return jwt.sign({ id }, secret, { expiresIn: '7d' });
 };
 
+export const signRefreshToken = (id: string, tokenVersion = 0): string => {
+  const secret =
+    process.env.JWT_REFRESH_SECRET ||
+    `${process.env.JWT_SECRET || 'super_secret_communimart_jwt_key_2025_society_token_secure'}_refresh`;
+  return jwt.sign({ id, tokenVersion, type: 'refresh' }, secret, { expiresIn: '7d' });
+};
+
 export class AuthService {
   static async register(data: {
     name: string;
@@ -117,9 +124,10 @@ export class AuthService {
     }
 
     const token = signToken(user._id.toString());
+    const refreshToken = signRefreshToken(user._id.toString());
     const userSafe = await User.findById(user._id).select('-passwordHash');
 
-    return { user: userSafe, token };
+    return { user: userSafe, token, refreshToken };
   }
 
   static async getProfile(userId: string) {

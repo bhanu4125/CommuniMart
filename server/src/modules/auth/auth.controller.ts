@@ -1,6 +1,18 @@
 import { Request, Response } from 'express';
 import { AuthService } from './auth.service';
+import { loginSchema } from './auth.validation';
 import { AuthRequest } from '../../middleware/auth';
+
+export const getRefreshCookieOptions = () => {
+  const isProd = process.env.NODE_ENV === 'production';
+  return {
+    httpOnly: true,
+    secure: isProd,
+    sameSite: (isProd ? 'none' : 'lax') as 'none' | 'lax',
+    maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
+    path: '/'
+  };
+};
 
 const cookieOptions = {
   httpOnly: true,
@@ -22,9 +34,19 @@ export class AuthController {
 
   static async login(req: Request, res: Response): Promise<void> {
     try {
-      const { email, password } = req.body;
-      const { user, token } = await AuthService.login(email, password);
+      const parsed = loginSchema.safeParse(req.body);
+      if (!parsed.success) {
+        res.status(400).json({
+          success: false,
+          message: parsed.error.issues[0]?.message || 'Email and password are required'
+        });
+        return;
+      }
+
+      const { email, password } = parsed.data;
+      const { user, token, refreshToken } = await AuthService.login(email, password);
       res.cookie('token', token, cookieOptions);
+      res.cookie('refreshToken', refreshToken, getRefreshCookieOptions());
       res.json({ success: true, user, token });
     } catch (error: any) {
       res.status(401).json({ success: false, message: error.message });
