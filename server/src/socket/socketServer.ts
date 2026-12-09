@@ -6,6 +6,7 @@ import { User } from '../models/User';
 import { Product } from '../models/Product';
 import { Order } from '../models/Order';
 import { getJwtSecret } from '../utils/jwt';
+import { emitGroupBuyProgress, emitOrderStatusUpdate } from './realtimeEvents';
 
 interface SocketTokenPayload extends jwt.JwtPayload {
   id: string;
@@ -135,9 +136,28 @@ export const initSocketServer = (httpServer: HttpServer, clientUrl: string) => {
         sellerId: order.seller.toString(),
         status: order.status
       };
-      io.to(`user_${update.buyerId}`).emit('order_status_changed', update);
-      io.to(`user_${update.sellerId}`).emit('order_status_changed', update);
+      emitOrderStatusUpdate(io, update);
     });
+
+    socket.on('join_groupbuy', (poolId: string) => {
+      if (typeof poolId === 'string' && /^[a-f\d]{24}$/i.test(poolId)) {
+        socket.join(`groupbuy_${poolId}`);
+      }
+    });
+
+    socket.on(
+      'groupbuy_progress',
+      (data: {
+        poolId: string;
+        currentUnits: number;
+        targetUnits: number;
+        status: string;
+        unlockedDiscountPercent?: number;
+      }) => {
+        if (!data?.poolId) return;
+        emitGroupBuyProgress(io, data);
+      }
+    );
 
     socket.on('item_ping', async (data: { productId: string }) => {
       const [product, buyer] = await Promise.all([
