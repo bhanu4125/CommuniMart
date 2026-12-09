@@ -64,8 +64,34 @@ export class AuthController {
     }
   }
 
-  static async logout(_req: Request, res: Response): Promise<void> {
+  static async refresh(req: Request, res: Response): Promise<void> {
+    try {
+      const refreshToken = req.cookies?.refreshToken || req.body?.refreshToken;
+      if (!refreshToken) {
+        res.status(401).json({ success: false, message: 'Refresh token required' });
+        return;
+      }
+
+      const result = await AuthService.refreshAccessToken(refreshToken);
+      res.cookie('token', result.token, cookieOptions);
+      res.cookie('refreshToken', result.refreshToken, cookieOptions);
+      res.json({ success: true, user: result.user, token: result.token });
+    } catch (error: any) {
+      res.status(401).json({ success: false, message: error.message || 'Invalid refresh token' });
+    }
+  }
+
+  static async logout(req: Request, res: Response): Promise<void> {
+    const accessToken =
+      req.cookies?.token ||
+      (req.headers.authorization?.startsWith('Bearer ')
+        ? req.headers.authorization.split(' ')[1]
+        : undefined);
+    const refreshToken = req.cookies?.refreshToken || req.body?.refreshToken;
+
+    AuthService.revokeSessionTokens(accessToken, refreshToken);
     res.clearCookie('token');
+    res.clearCookie('refreshToken');
     res.json({ success: true, message: 'Logged out successfully' });
   }
 

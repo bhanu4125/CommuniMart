@@ -2,6 +2,7 @@ import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import { User, IUserDocument } from '../../models/User';
 import { UserRole } from '../../types';
+import { isTokenRevoked, revokeToken } from './tokenStore';
 
 export const signToken = (id: string): string => {
   const secret = process.env.JWT_SECRET || 'super_secret_communimart_jwt_key_2025_society_token_secure';
@@ -153,5 +154,45 @@ export class AuthService {
 
     const token = signToken(user._id.toString());
     return { user, token };
+  }
+
+  static async refreshAccessToken(refreshToken: string) {
+    if (!refreshToken || isTokenRevoked(refreshToken)) {
+      throw new Error('Refresh token is missing or revoked');
+    }
+
+    const refreshSecret =
+      process.env.JWT_REFRESH_SECRET ||
+      `${process.env.JWT_SECRET || 'super_secret_communimart_jwt_key_2025_society_token_secure'}_refresh`;
+    const decoded = jwt.verify(refreshToken, refreshSecret) as {
+      id: string;
+      exp?: number;
+      type?: string;
+    };
+
+    if (decoded.type && decoded.type !== 'refresh') {
+      throw new Error('Invalid refresh token type');
+    }
+
+    const user = await User.findById(decoded.id).select('-passwordHash');
+    if (!user) {
+      throw new Error('User not found for refresh token');
+    }
+
+    revokeToken(refreshToken, decoded.exp ? decoded.exp * 1000 : undefined);
+
+    const newAccessToken = signToken(user._id.toString());
+    const newRefreshToken = jwt.sign(
+      { id: user._id.toString(), type: 'refresh' },
+      refreshSecret,
+      { expiresIn: '7d' }
+    );
+
+    return { user, token: newAccessToken, refreshToken: newRefreshToken };
+  }
+
+  static revokeSessionTokens(accessToken?: string, refreshToken?: string): void {
+    if (accessToken) revokeToken(accessToken);
+    if (refreshToken) revokeToken(refreshToken);
   }
 }
