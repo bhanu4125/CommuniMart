@@ -1,6 +1,15 @@
 import { Response } from 'express';
 import { BlockedConversationError, ChatService } from './chat.service';
 import { AuthRequest } from '../../middleware/auth';
+import { Product } from '../../models/Product';
+
+export const QUICK_INQUIRY_TEMPLATES = [
+  'Is this still available?',
+  'Can I inspect this today?',
+  'Can we do Clubhouse / Gate 1 drop-box handover?',
+  'Left it at Gate 2 security',
+  'Is pickup available this evening?'
+] as const;
 
 export class ChatController {
   static async getConversations(req: AuthRequest, res: Response): Promise<void> {
@@ -50,6 +59,51 @@ export class ChatController {
         orderId,
         isQuickReply
       });
+      res.status(201).json({ success: true, data: message });
+    } catch (error: any) {
+      const status = error instanceof BlockedConversationError ? 403 : 400;
+      res.status(status).json({ success: false, message: error.message });
+    }
+  }
+
+  static async getQuickReplyTemplates(_req: AuthRequest, res: Response): Promise<void> {
+    res.json({ success: true, data: QUICK_INQUIRY_TEMPLATES });
+  }
+
+  static async sendQuickInquiry(req: AuthRequest, res: Response): Promise<void> {
+    try {
+      if (!req.user) {
+        res.status(401).json({ success: false, message: 'Authentication required' });
+        return;
+      }
+
+      const { productId, templateIndex, text } = req.body || {};
+      if (!productId || typeof productId !== 'string') {
+        res.status(400).json({ success: false, message: 'productId is required' });
+        return;
+      }
+
+      const product = await Product.findOne({ _id: productId, deletedAt: null }).select('seller');
+      if (!product) {
+        res.status(404).json({ success: false, message: 'Product not found' });
+        return;
+      }
+
+      const selectedText =
+        typeof templateIndex === 'number' && QUICK_INQUIRY_TEMPLATES[templateIndex]
+          ? QUICK_INQUIRY_TEMPLATES[templateIndex]
+          : typeof text === 'string' && text.trim()
+            ? text.trim()
+            : QUICK_INQUIRY_TEMPLATES[0];
+
+      const message = await ChatService.sendMessage({
+        senderId: req.user._id.toString(),
+        recipientId: product.seller.toString(),
+        text: selectedText,
+        productId: product._id.toString(),
+        isQuickReply: true
+      });
+
       res.status(201).json({ success: true, data: message });
     } catch (error: any) {
       const status = error instanceof BlockedConversationError ? 403 : 400;
