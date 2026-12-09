@@ -1,5 +1,6 @@
 import { Response } from 'express';
 import { OrderService } from './order.service';
+import { getAvailableDeliverySlots } from './deliverySlots';
 import { AuthRequest } from '../../middleware/auth';
 
 export class OrderController {
@@ -17,6 +18,10 @@ export class OrderController {
     } catch (error: any) {
       res.status(400).json({ success: false, message: error.message });
     }
+  }
+
+  static async getDeliverySlots(_req: AuthRequest, res: Response): Promise<void> {
+    res.json({ success: true, data: getAvailableDeliverySlots() });
   }
 
   static async getMyOrders(req: AuthRequest, res: Response): Promise<void> {

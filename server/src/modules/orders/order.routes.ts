@@ -7,6 +7,7 @@ const router = Router();
 router.use(authenticate);
 
 router.post('/', requireVerifiedResident, OrderController.create);
+router.get('/delivery-slots', OrderController.getDeliverySlots);
 router.get('/my-orders', OrderController.getMyOrders);
 router.get('/:id', OrderController.getById);
 router.patch('/:id/status', requireVerifiedResident, OrderController.updateStatus);
