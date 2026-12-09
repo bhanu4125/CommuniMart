@@ -482,4 +482,72 @@ export class ProductService {
 
     return product;
   }
+
+  static async listNeighborhoodSellers(filters?: { block?: string; category?: string }) {
+    const match: Record<string, unknown> = {
+      deletedAt: null,
+      available: true,
+      status: { $nin: ['archived', 'sold', 'draft'] }
+    };
+
+    if (filters?.block && filters.block !== 'All') {
+      match.block = filters.block;
+    }
+    if (filters?.category && filters.category !== 'All') {
+      match.category = filters.category;
+    }
+
+    const aggregated = await Product.aggregate([
+      { $match: match },
+      {
+        $group: {
+          _id: '$seller',
+          activeListingsCount: { $sum: 1 },
+          categories: { $addToSet: '$category' },
+          totalViews: { $sum: '$views' }
+        }
+      },
+      { $sort: { activeListingsCount: -1, totalViews: -1 } },
+      { $limit: 50 },
+      {
+        $lookup: {
+          from: 'users',
+          localField: '_id',
+          foreignField: '_id',
+          as: 'seller'
+        }
+      },
+      { $unwind: '$seller' },
+      {
+        $match: {
+          'seller.isSuspended': { $ne: true }
+        }
+      },
+      {
+        $project: {
+          _id: '$seller._id',
+          name: '$seller.name',
+          avatar: '$seller.avatar',
+          block: '$seller.block',
+          flatNumber: '$seller.flatNumber',
+          hideFlatNumber: '$seller.hideFlatNumber',
+          badges: '$seller.badges',
+          rating: '$seller.rating',
+          ratingCount: '$seller.ratingCount',
+          role: '$seller.role',
+          bio: '$seller.bio',
+          activeListingsCount: 1,
+          categories: 1,
+          totalViews: 1
+        }
+      }
+    ]);
+
+    return aggregated.map((entry: any) => ({
+      ...entry,
+      flatNumber: entry.hideFlatNumber
+        ? 'Masked for Privacy (Revealed after order)'
+        : entry.flatNumber
+    }));
+  }
 }

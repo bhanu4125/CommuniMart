@@ -208,4 +208,15 @@ export class ProductController {
       res.status(400).json({ success: false, message: error.message });
     }
   }
+
+  static async listNeighborhoodSellers(req: Request, res: Response): Promise<void> {
+    try {
+      const block = typeof req.query.block === 'string' ? req.query.block : undefined;
+      const category = typeof req.query.category === 'string' ? req.query.category : undefined;
+      const sellers = await ProductService.listNeighborhoodSellers({ block, category });
+      res.json({ success: true, count: sellers.length, data: sellers });
+    } catch (error: any) {
+      res.status(500).json({ success: false, message: error.message });
+    }
+  }
 }
