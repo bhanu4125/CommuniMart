@@ -1,12 +1,12 @@
-import { Request, Response, NextFunction } from 'express';
+import morgan from 'morgan';
+import { morganStream } from '../config/logger';
 
-export const requestLogger = (req: Request, res: Response, next: NextFunction) => {
-  const start = Date.now();
-  res.on('finish', () => {
-    const duration = Date.now() - start;
-    if (process.env.NODE_ENV !== 'test') {
-      console.log(`[${req.method}] ${req.originalUrl} - ${res.statusCode} (${duration}ms)`);
-    }
-  });
-  next();
-};
+const morganFormat =
+  process.env.NODE_ENV === 'production'
+    ? ':remote-addr :method :url :status :res[content-length] - :response-time ms'
+    : ':method :url :status :res[content-length] - :response-time ms';
+
+export const requestLogger = morgan(morganFormat, {
+  stream: morganStream,
+  skip: () => process.env.NODE_ENV === 'test'
+});
