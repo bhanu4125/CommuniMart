@@ -78,7 +78,8 @@ export class OrderController {
       const order = await OrderService.markPaymentPaid(
         req.user._id.toString(),
         req.params.id as string,
-        req.body.upiReference
+        req.body.upiReference,
+        req.user.role
       );
       res.json({ success: true, data: order });
     } catch (error: any) {

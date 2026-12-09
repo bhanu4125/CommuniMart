@@ -47,21 +47,28 @@ export class AdminService {
   }
 
   static async getResidents() {
-    return User.find().select('-passwordHash').sort({ createdAt: -1 });
+    return User.find().select('-passwordHash -tokenVersion').sort({ createdAt: -1 });
   }
 
   static async updateResidentStatus(
     userId: string,
-    verificationStatus: VerificationStatus,
+    verificationStatus?: VerificationStatus,
     role?: UserRole,
-    badges?: string[]
+    badges?: string[],
+    isSuspended?: boolean
   ) {
-    const update: any = { verificationStatus };
+    const update: Record<string, unknown> = {};
+    if (verificationStatus) update.verificationStatus = verificationStatus;
     if (role) update.role = role;
     if (badges) update.badges = badges;
 
-    const user = await User.findByIdAndUpdate(userId, update, { new: true }).select('-passwordHash');
+    if (isSuspended !== undefined) update.isSuspended = isSuspended;
+    const options: Record<string, unknown> = { new: true, runValidators: true };
+    const updateOperation =
+      isSuspended === true ? { $set: update, $inc: { tokenVersion: 1 } } : { $set: update };
+    const user = await User.findByIdAndUpdate(userId, updateOperation, options).select(
+      '-passwordHash -tokenVersion'
+    );
     return user;
   }
 }
-

@@ -3,11 +3,12 @@ import { io, Socket } from 'socket.io-client';
 import { useAuthStore } from '../stores/useAuthStore';
 import { toast } from 'sonner';
 import { sounds } from '../lib/sound';
+import { authAPI } from '../lib/api';
 
 interface SocketContextType {
   socket: Socket | null;
   onlineResidents: string[];
-  sendItemPing: (productId: string, sellerId: string, title: string) => void;
+  sendItemPing: (productId: string) => void;
 }
 
 const SocketContext = createContext<SocketContextType>({
@@ -25,14 +26,32 @@ export const SocketProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     const s = io(window.location.origin, {
       path: '/socket.io',
       withCredentials: true,
+      auth: (callback) => {
+        callback({ token: localStorage.getItem('communimart_token') });
+      },
       transports: ['websocket', 'polling']
     });
 
     setSocket(s);
 
     s.on('connect', () => {
-      if (user?._id) {
-        s.emit('join_user', user._id);
+      if (user?._id) s.emit('join_user');
+    });
+
+    let refreshingSocket = false;
+    s.on('auth_expired', async () => {
+      if (refreshingSocket) return;
+      refreshingSocket = true;
+      try {
+        const response = await authAPI.refresh();
+        localStorage.setItem('communimart_token', response.data.token);
+        s.auth = { token: response.data.token };
+        window.setTimeout(() => s.connect(), 0);
+      } catch {
+        localStorage.removeItem('communimart_token');
+        window.dispatchEvent(new Event('communimart:session-expired'));
+      } finally {
+        refreshingSocket = false;
       }
     });
 
@@ -68,14 +87,9 @@ export const SocketProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     };
   }, [user?._id]);
 
-  const sendItemPing = (productId: string, sellerId: string, title: string) => {
+  const sendItemPing = (productId: string) => {
     if (socket && user) {
-      socket.emit('item_ping', {
-        productId,
-        sellerId,
-        buyerName: user.name,
-        title
-      });
+      socket.emit('item_ping', { productId });
       sounds.playPop();
       toast.success('Availability ping sent!', {
         description: 'The neighbor has been notified on their device.'
@@ -91,4 +105,3 @@ export const SocketProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 };
 
 export const useSocket = () => useContext(SocketContext);
-

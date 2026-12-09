@@ -2,6 +2,8 @@ import http from 'http';
 import app from './app';
 import { connectDB, disconnectDB } from './config/db';
 import { initSocketServer } from './socket/socketServer';
+import { getJwtSecret } from './utils/jwt';
+import { logger } from './utils/logger';
 
 const PORT = process.env.PORT || 5000;
 const CLIENT_URL = process.env.CLIENT_URL || 'http://localhost:5173';
@@ -61,6 +63,7 @@ const registerShutdownHandlers = (
 };
 
 const startServer = async () => {
+  getJwtSecret();
   await connectDB();
 
   const server = http.createServer(app);
@@ -68,12 +71,12 @@ const startServer = async () => {
   registerShutdownHandlers(server, io);
 
   server.listen(PORT, () => {
-    console.log(`CommuniMart Server running on port ${PORT}`);
-    console.log(`WebSocket ready for gated community real-time sync`);
+    logger.info('server_started', { port: PORT });
+    logger.info('socket_server_ready');
   });
 };
 
 startServer().catch((err) => {
-  console.error('Fatal startup error:', err);
-  process.exit(1);
+  logger.error('fatal_startup_error', { message: err.message });
+  process.exitCode = 1;
 });

@@ -1,11 +1,11 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { 
-  X, 
-  Sparkles, 
-  Check, 
-  Upload, 
-  Image as ImageIcon, 
+import {
+  X,
+  Sparkles,
+  Check,
+  Upload,
+  Image as ImageIcon,
   PackageCheck,
   RotateCcw,
   Tag,
@@ -15,7 +15,7 @@ import {
   MapPin
 } from 'lucide-react';
 import { ItemCategory, ListingMode, ItemCondition, HandoverOption } from '../types';
-import { productsAPI } from '../lib/api';
+import { categoriesAPI, productsAPI } from '../lib/api';
 import { useAuthStore } from '../stores/useAuthStore';
 import { sounds } from '../lib/sound';
 import { toast } from 'sonner';
@@ -38,17 +38,45 @@ const CATEGORIES: ItemCategory[] = [
 ];
 
 const PRESET_IMAGES = [
-  { name: 'Sourdough Loaf', url: 'https://images.unsplash.com/photo-1589367920969-ab8e050bbb04?w=600&auto=format&fit=crop&q=80' },
-  { name: 'Headphones', url: 'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=600&auto=format&fit=crop&q=80' },
-  { name: 'Snake Plant', url: 'https://images.unsplash.com/photo-1614594975525-e45190c55d0b?w=600&auto=format&fit=crop&q=80' },
-  { name: 'Power Drill', url: 'https://images.unsplash.com/photo-1504148455328-c376907d081c?w=600&auto=format&fit=crop&q=80' },
-  { name: 'Kids Bicycle', url: 'https://images.unsplash.com/photo-1576435728678-68d0fbf94e91?w=600&auto=format&fit=crop&q=80' },
-  { name: 'Study Desk', url: 'https://images.unsplash.com/photo-1518455027359-f3f8164ba6bd?w=600&auto=format&fit=crop&q=80' },
-  { name: 'Fresh Cookies', url: 'https://images.unsplash.com/photo-1499636136210-6f4ee915583e?w=600&auto=format&fit=crop&q=80' },
-  { name: 'Math Tutoring', url: 'https://images.unsplash.com/photo-1509062522246-3755977927d7?w=600&auto=format&fit=crop&q=80' }
+  {
+    name: 'Sourdough Loaf',
+    url: 'https://images.unsplash.com/photo-1589367920969-ab8e050bbb04?w=600&auto=format&fit=crop&q=80'
+  },
+  {
+    name: 'Headphones',
+    url: 'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=600&auto=format&fit=crop&q=80'
+  },
+  {
+    name: 'Snake Plant',
+    url: 'https://images.unsplash.com/photo-1614594975525-e45190c55d0b?w=600&auto=format&fit=crop&q=80'
+  },
+  {
+    name: 'Power Drill',
+    url: 'https://images.unsplash.com/photo-1504148455328-c376907d081c?w=600&auto=format&fit=crop&q=80'
+  },
+  {
+    name: 'Kids Bicycle',
+    url: 'https://images.unsplash.com/photo-1576435728678-68d0fbf94e91?w=600&auto=format&fit=crop&q=80'
+  },
+  {
+    name: 'Study Desk',
+    url: 'https://images.unsplash.com/photo-1518455027359-f3f8164ba6bd?w=600&auto=format&fit=crop&q=80'
+  },
+  {
+    name: 'Fresh Cookies',
+    url: 'https://images.unsplash.com/photo-1499636136210-6f4ee915583e?w=600&auto=format&fit=crop&q=80'
+  },
+  {
+    name: 'Math Tutoring',
+    url: 'https://images.unsplash.com/photo-1509062522246-3755977927d7?w=600&auto=format&fit=crop&q=80'
+  }
 ];
 
-export const CreateListingModal: React.FC<CreateListingModalProps> = ({ isOpen, onClose, onSuccess }) => {
+export const CreateListingModal: React.FC<CreateListingModalProps> = ({
+  isOpen,
+  onClose,
+  onSuccess
+}) => {
   const { user } = useAuthStore();
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -60,10 +88,12 @@ export const CreateListingModal: React.FC<CreateListingModalProps> = ({ isOpen, 
   const [rentDuration, setRentDuration] = useState<'hour' | 'day' | 'week'>('day');
   const [rentDeposit, setRentDeposit] = useState<string>('500');
   const [condition, setCondition] = useState<ItemCondition>('Like New');
-  
+  const [categories, setCategories] = useState<ItemCategory[]>(CATEGORIES);
+
   // Image handling: supports local file upload, URL, and preset
   const [imagePreview, setImagePreview] = useState<string>(PRESET_IMAGES[0].url);
   const [customImageUrl, setCustomImageUrl] = useState<string>('');
+  const [selectedImageFile, setSelectedImageFile] = useState<File | null>(null);
 
   const [handoverOptions, setHandoverOptions] = useState<HandoverOption[]>([
     'Doorstep Delivery',
@@ -74,11 +104,24 @@ export const CreateListingModal: React.FC<CreateListingModalProps> = ({ isOpen, 
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   useEffect(() => {
-    if (isOpen) {
-      if (!imagePreview) {
-        setImagePreview(PRESET_IMAGES[0].url);
-      }
-    }
+    if (isOpen && !imagePreview) setImagePreview(PRESET_IMAGES[0].url);
+  }, [isOpen, imagePreview]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    categoriesAPI
+      .list()
+      .then((response) => {
+        const names = response.data.data.map((item) => item.name);
+        if (names.length) {
+          setCategories(names);
+          setCategory((current) => (names.includes(current) ? current : names[0]));
+        }
+      })
+      .catch((error) => {
+        console.error('Failed to load listing categories', error);
+        toast.error('Could not refresh listing categories');
+      });
   }, [isOpen]);
 
   if (!isOpen) return null;
@@ -87,11 +130,17 @@ export const CreateListingModal: React.FC<CreateListingModalProps> = ({ isOpen, 
     const file = e.target.files?.[0];
     if (!file) return;
 
-    if (file.size > 8 * 1024 * 1024) {
-      toast.error('Image file too large. Please select a photo under 8MB.');
+    if (file.size > 5 * 1024 * 1024) {
+      toast.error('Image file too large. Please select a photo under 5MB.');
+      return;
+    }
+    if (!['image/jpeg', 'image/png', 'image/webp', 'image/avif'].includes(file.type)) {
+      toast.error('Please select a JPEG, PNG, WebP, or AVIF image.');
       return;
     }
 
+    setSelectedImageFile(file);
+    setCustomImageUrl('');
     const reader = new FileReader();
     reader.onload = () => {
       if (typeof reader.result === 'string') {
@@ -104,11 +153,13 @@ export const CreateListingModal: React.FC<CreateListingModalProps> = ({ isOpen, 
   };
 
   const handlePresetSelect = (url: string) => {
+    setSelectedImageFile(null);
     setImagePreview(url);
     sounds.playPop();
   };
 
   const handleUrlChange = (url: string) => {
+    setSelectedImageFile(null);
     setCustomImageUrl(url);
     if (url.trim()) {
       setImagePreview(url.trim());
@@ -119,7 +170,7 @@ export const CreateListingModal: React.FC<CreateListingModalProps> = ({ isOpen, 
     sounds.playPop();
     if (handoverOptions.includes(opt)) {
       if (handoverOptions.length > 1) {
-        setHandoverOptions(handoverOptions.filter(h => h !== opt));
+        setHandoverOptions(handoverOptions.filter((h) => h !== opt));
       } else {
         toast.error('At least one society handover option must be supported');
       }
@@ -161,10 +212,15 @@ export const CreateListingModal: React.FC<CreateListingModalProps> = ({ isOpen, 
       setIsSubmitting(true);
       const tags = tagsInput
         .split(',')
-        .map(t => t.trim().toLowerCase())
+        .map((t) => t.trim().toLowerCase())
         .filter(Boolean);
 
-      const finalImage = imagePreview.trim() || PRESET_IMAGES[0].url;
+      const uploadedImages = selectedImageFile
+        ? (await productsAPI.uploadImages([selectedImageFile])).data.data
+        : [];
+      const finalImages = uploadedImages.length
+        ? uploadedImages
+        : [customImageUrl.trim() || imagePreview.trim() || PRESET_IMAGES[0].url];
 
       await productsAPI.create({
         title: title.trim(),
@@ -175,21 +231,23 @@ export const CreateListingModal: React.FC<CreateListingModalProps> = ({ isOpen, 
         rentDuration: listingMode === 'rent' ? rentDuration : undefined,
         rentDeposit: listingMode === 'rent' ? Number(rentDeposit) || 0 : 0,
         condition,
-        images: [finalImage],
+        images: finalImages,
         handoverOptions,
         tags
       });
 
       sounds.playSuccess();
       toast.success('Listing successfully published to community marketplace!');
-      
+
       // Reset form
       setTitle('');
       setDescription('');
       setPrice('250');
       setCustomImageUrl('');
+      setSelectedImageFile(null);
+      setImagePreview(PRESET_IMAGES[0].url);
       setTagsInput('');
-      
+
       onSuccess();
       onClose();
     } catch (err: any) {
@@ -232,7 +290,8 @@ export const CreateListingModal: React.FC<CreateListingModalProps> = ({ isOpen, 
                 </span>
               </h3>
               <p className="text-xs text-zinc-500 mt-0.5">
-                Publish to Green Meadows Gated Society ({user?.flatNumber ? `Unit ${user.flatNumber}` : 'Resident'})
+                Publish to Green Meadows Gated Society (
+                {user?.flatNumber ? `Unit ${user.flatNumber}` : 'Resident'})
               </p>
             </div>
             <button
@@ -262,8 +321,10 @@ export const CreateListingModal: React.FC<CreateListingModalProps> = ({ isOpen, 
                 onChange={(e) => setCategory(e.target.value as ItemCategory)}
                 className="w-full text-xs px-3.5 py-2.5 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-teal-500 font-semibold"
               >
-                {CATEGORIES.map((cat) => (
-                  <option key={cat} value={cat}>{cat}</option>
+                {categories.map((cat) => (
+                  <option key={cat} value={cat}>
+                    {cat}
+                  </option>
                 ))}
               </select>
             </div>
@@ -272,7 +333,9 @@ export const CreateListingModal: React.FC<CreateListingModalProps> = ({ isOpen, 
             <div>
               <label className="block text-xs font-bold uppercase tracking-wider text-zinc-500 mb-1.5 flex items-center gap-1.5">
                 <FileText className="w-3.5 h-3.5 text-teal-600" />
-                <span>Listing Title <span className="text-rose-500">*</span></span>
+                <span>
+                  Listing Title <span className="text-rose-500">*</span>
+                </span>
               </label>
               <input
                 type="text"
@@ -321,7 +384,8 @@ export const CreateListingModal: React.FC<CreateListingModalProps> = ({ isOpen, 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3.5 rounded-2xl bg-zinc-50 dark:bg-zinc-800/40 border border-zinc-200 dark:border-zinc-700">
                 <div>
                   <label className="block text-xs font-bold uppercase tracking-wider text-zinc-500 mb-1">
-                    {listingMode === 'rent' ? 'Rental Rate (₹)' : 'Price (₹)'} <span className="text-rose-500">*</span>
+                    {listingMode === 'rent' ? 'Rental Rate (₹)' : 'Price (₹)'}{' '}
+                    <span className="text-rose-500">*</span>
                   </label>
                   <input
                     type="number"
@@ -429,7 +493,9 @@ export const CreateListingModal: React.FC<CreateListingModalProps> = ({ isOpen, 
                     }}
                   />
                   <div className="absolute inset-x-0 bottom-0 bg-black/60 py-0.5 text-center">
-                    <span className="text-[9px] text-white font-bold tracking-wider uppercase">Photo</span>
+                    <span className="text-[9px] text-white font-bold tracking-wider uppercase">
+                      Photo
+                    </span>
                   </div>
                 </div>
 
@@ -495,18 +561,30 @@ export const CreateListingModal: React.FC<CreateListingModalProps> = ({ isOpen, 
             <div>
               <label className="block text-xs font-bold uppercase tracking-wider text-zinc-500 mb-1.5 flex items-center gap-1.5">
                 <MapPin className="w-3.5 h-3.5 text-teal-600" />
-                <span>Handover Options Supported <span className="text-rose-500">*</span></span>
+                <span>
+                  Handover Options Supported <span className="text-rose-500">*</span>
+                </span>
               </label>
               <div className="space-y-2">
-                {(['Doorstep Delivery', 'Club House / Security Gate Drop-box', 'Direct Pickup from Seller Flat'] as HandoverOption[]).map((opt) => (
+                {(
+                  [
+                    'Doorstep Delivery',
+                    'Club House / Security Gate Drop-box',
+                    'Direct Pickup from Seller Flat'
+                  ] as HandoverOption[]
+                ).map((opt) => (
                   <label
                     key={opt}
                     onClick={() => toggleHandover(opt)}
                     className="flex items-center space-x-2.5 text-xs text-zinc-700 dark:text-zinc-300 cursor-pointer select-none p-2 rounded-xl bg-zinc-50 dark:bg-zinc-800/50 hover:bg-zinc-100/80 dark:hover:bg-zinc-800 transition border border-zinc-200/60 dark:border-zinc-700/60"
                   >
-                    <div className={`w-4 h-4 rounded flex items-center justify-center border transition shrink-0 ${
-                      handoverOptions.includes(opt) ? 'bg-teal-600 border-teal-600 text-white' : 'border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-900'
-                    }`}>
+                    <div
+                      className={`w-4 h-4 rounded flex items-center justify-center border transition shrink-0 ${
+                        handoverOptions.includes(opt)
+                          ? 'bg-teal-600 border-teal-600 text-white'
+                          : 'border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-900'
+                      }`}
+                    >
                       {handoverOptions.includes(opt) && <Check className="w-3 h-3 stroke-[3]" />}
                     </div>
                     <span className="font-medium">{opt}</span>

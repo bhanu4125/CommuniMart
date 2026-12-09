@@ -1,4 +1,5 @@
 # CommuniMart 🏘️🛒
+
 ### Hyperlocal Gated Community Marketplace & Social Exchange
 
 > Built with **React 18 (Vite) + TypeScript + Tailwind CSS + Framer Motion + TanStack Query + Zustand** on the frontend, and **Node.js + Express (Modular MVC) + MongoDB (Mongoose) + Socket.io** on the backend.
@@ -6,7 +7,9 @@
 ---
 
 ## 🌟 Overview & Mission
+
 **CommuniMart** is a production-grade, hyper-polished community marketplace crafted exclusively for residents of a gated residential society (**Green Meadows Gated Community**). It solves the unique domestic challenges of gated living:
+
 1. **Safety & Privacy**: Verified residents only; flat/villa numbers are protected with privacy masking toggles until order confirmation.
 2. **Circular Economy & Decluttering**: Pre-loved household goods, power tools, kids toys, and books stay within the society instead of going to landfills.
 3. **Hyperlocal Micro-Commerce**: Fresh home bakes, weekend meals, and services (pet sitting, ICSE tutoring, car detailing) offered by verified neighbors.
@@ -68,43 +71,68 @@
 ## 🚀 Quickstart & Commands
 
 ### 1. Install Dependencies
+
 ```bash
 npm install
 cd server && npm install
 cd ../client && npm install
 ```
 
+Copy `.env.example` to `.env` before starting the API and replace `JWT_SECRET` with a
+random value of at least 32 characters. Keep `.env` out of version control. Demo account
+switching is disabled by default; enable it only for a local seeded development database
+with both `DEMO_AUTH_ENABLED=true` and `VITE_DEMO_AUTH_ENABLED=true`. Optional
+neighborhood codes can be configured through `SOCIETY_VERIFICATION_CODES` as a
+comma-separated environment variable. Configure `SMTP_HOST`, `SMTP_PORT`,
+`SMTP_USER`, `SMTP_PASSWORD`, and `MAIL_FROM` to enable password recovery. Listing
+images are stored under `server/uploads` by default; set `UPLOAD_DIR` to a
+persistent directory in production. Uploaded images are converted to WebP.
+
 ### 2. Populate Database (Seed Script)
+
 Populates 10 residents across 4 society blocks (`Tower A`, `Tower B`, `Tower C`, `Villa Grove`), 26 realistic products across 8 categories, 4 community notices, and active orders:
+
 ```bash
 npm run seed
 ```
 
 ### 3. Run Dev Server
+
 Runs both server (`http://localhost:5000`) and client (`http://localhost:5173`) concurrently:
+
 ```bash
 npm run dev
 ```
 
 ### 4. Build for Production
+
 ```bash
 npm run build
 ```
+
+Run the backend tests and checks with:
+
+```bash
+npm test
+npm run lint
+npm run format:check
+```
+
+The API health endpoint is available at `/health` (also `/api/health`).
 
 ---
 
 ## 👤 Pre-Seeded Resident Personas for Testing
 
-You can use the **1-Click Resident Switcher** in the top navigation bar to test the application from different resident perspectives:
+For local development only, enable `DEMO_AUTH_ENABLED=true` and seed the database to use the resident switcher. Seeded credentials are intentionally for local testing and must not be used in a production database:
 
 1. **Priya Sharma** (`Tower A-402`) — **Verified Seller & Baker**
-   - *Badges*: "Trusted Baker", "Prompt Handover", "Verified Resident"
-   - *Listings*: Artisanal Country Sourdough Batard, Babka loaf
+   - _Badges_: "Trusted Baker", "Prompt Handover", "Verified Resident"
+   - _Listings_: Artisanal Country Sourdough Batard, Babka loaf
 2. **Vikram Malhotra** (`Tower B-101`) — **Committee Lead & Admin**
-   - *Role*: `committee_admin` (Access to Admin Verification Panel)
-   - *Listings*: Weekend Hyderabadi Dum Biryani, ICSE Physics Tutoring
+   - _Role_: `committee_admin` (Access to Admin Verification Panel)
+   - _Listings_: Weekend Hyderabadi Dum Biryani, ICSE Physics Tutoring
 3. **Karan Mehra** (`Tower C-302`) — **Electronics Resident**
-   - *Listings*: Bose QuietComfort 45, LG 4K Monitor
+   - _Listings_: Bose QuietComfort 45, LG 4K Monitor
 4. **Sneha Patel** (`Tower A-303`) — **New Resident (Pending Approval)**
    - Test committee approval workflow from Vikram's Admin panel!
-

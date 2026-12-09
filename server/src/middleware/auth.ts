@@ -2,12 +2,36 @@ import { Request, Response, NextFunction } from 'express';
 import jwt from 'jsonwebtoken';
 import { User } from '../models/User';
 import { IUserDocument } from '../models/User';
+import { getJwtSecret } from '../utils/jwt';
 
 export interface AuthRequest extends Request {
   user?: IUserDocument;
 }
 
-export const authenticate = async (req: AuthRequest, res: Response, next: NextFunction): Promise<void> => {
+export const requireVerifiedResident = (
+  req: AuthRequest,
+  res: Response,
+  next: NextFunction
+): void => {
+  if (!req.user) {
+    res.status(401).json({ success: false, message: 'Authentication required' });
+    return;
+  }
+  if (req.user.verificationStatus !== 'verified' && req.user.role !== 'committee_admin') {
+    res.status(403).json({
+      success: false,
+      message: 'Neighborhood verification is required for this action'
+    });
+    return;
+  }
+  next();
+};
+
+export const authenticate = async (
+  req: AuthRequest,
+  res: Response,
+  next: NextFunction
+): Promise<void> => {
   try {
     let token = req.cookies?.token;
 
@@ -20,11 +44,10 @@ export const authenticate = async (req: AuthRequest, res: Response, next: NextFu
       return;
     }
 
-    const secret = process.env.JWT_SECRET || 'super_secret_communimart_jwt_key_2025_society_token_secure';
-    const decoded = jwt.verify(token, secret) as { id: string };
+    const decoded = jwt.verify(token, getJwtSecret()) as { id: string; tokenVersion?: number };
 
     const user = await User.findById(decoded.id).select('-passwordHash');
-    if (!user) {
+    if (!user || user.isSuspended || (decoded.tokenVersion ?? 0) !== user.tokenVersion) {
       res.status(401).json({ success: false, message: 'User not found or session invalid' });
       return;
     }
@@ -35,4 +58,3 @@ export const authenticate = async (req: AuthRequest, res: Response, next: NextFu
     res.status(401).json({ success: false, message: 'Invalid or expired token' });
   }
 };
-

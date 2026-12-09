@@ -6,39 +6,34 @@ export interface IUser {
   _id: string;
   name: string;
   email: string;
+  isSuspended: boolean;
+  wishlist: string[];
+  cart: string[];
+  recentlyViewed: string[];
+  blockedUsers?: string[];
   phone: string;
   avatar?: string;
   role: UserRole;
-  phase: string;            // e.g. "Phase 1 - Green Meadows"
-  block: string;            // e.g. "Tower A", "Tower B", "Villa Grove"
-  flatNumber: string;       // e.g. "A-402", "B-101", "V-12"
-  hideFlatNumber: boolean;  // Privacy toggle: mask flat publicly until order
+  phase: string; // e.g. "Phase 1 - Green Meadows"
+  block: string; // e.g. "Tower A", "Tower B", "Villa Grove"
+  flatNumber: string; // e.g. "A-402", "B-101", "V-12"
+  hideFlatNumber: boolean; // Privacy toggle: mask flat publicly until order
   verificationStatus: VerificationStatus;
   verificationCode?: string;
-  badges: string[];         // e.g. "Punctual Neighbor", "Trusted Baker", "Prompt Handover"
+  badges: string[]; // e.g. "Punctual Neighbor", "Trusted Baker", "Prompt Handover"
   rating: number;
   ratingCount: number;
-  upiId?: string;           // For direct UPI QR payments
+  upiId?: string; // For direct UPI QR payments
   joinedDate: Date;
   bio?: string;
 }
 
 export type ListingMode = 'sell' | 'rent' | 'giveaway';
 export type ItemCondition = 'Brand New' | 'Like New' | 'Good' | 'Fair';
-export type ItemCategory = 
-  | 'Fresh Home Bakes & Meals'
-  | 'Pre-loved Electronics'
-  | 'Home & Furniture'
-  | 'Kids & Toys'
-  | 'Skill Exchange & Services'
-  | 'Garden & Plants'
-  | 'Books & Hobbies'
-  | 'Tools & Utilities';
+export type ItemCategory = string;
 
-export type HandoverOption = 
-  | 'Doorstep Delivery' 
-  | 'Club House / Security Gate Drop-box' 
-  | 'Direct Pickup from Seller Flat';
+export type HandoverOption =
+  'Doorstep Delivery' | 'Club House / Security Gate Drop-box' | 'Direct Pickup from Seller Flat';
 
 export type PaymentMethod = 'direct_upi' | 'cash_on_handover' | 'society_escrow';
 
@@ -48,7 +43,7 @@ export interface IProduct {
   description: string;
   category: ItemCategory;
   listingMode: ListingMode;
-  price: number;                    // 0 for giveaway
+  price: number; // 0 for giveaway
   rentDuration?: 'hour' | 'day' | 'week';
   rentDeposit?: number;
   condition?: ItemCondition;
@@ -56,26 +51,25 @@ export interface IProduct {
   seller: IUser;
   handoverOptions: HandoverOption[];
   available: boolean;
-  block: string;                    // Seller's block for quick filtering
+  block: string; // Seller's block for quick filtering
   tags: string[];
   views: number;
   featured?: boolean;
+  status: 'draft' | 'active' | 'sold' | 'archived';
+  deletedAt?: Date | null;
   createdAt: Date;
   updatedAt: Date;
 }
 
-export type OrderStatus = 
-  | 'Requested' 
-  | 'Accepted by Neighbor' 
-  | 'Ready for Handover' 
-  | 'Completed' 
-  | 'Cancelled';
+export type OrderStatus =
+  'Requested' | 'Accepted by Neighbor' | 'Ready for Handover' | 'Completed' | 'Cancelled';
 
 export interface IOrder {
   _id: string;
   product: IProduct;
   buyer: IUser;
   seller: IUser;
+  offer?: string;
   status: OrderStatus;
   paymentMethod: PaymentMethod;
   paymentStatus: 'pending' | 'paid' | 'verified';
@@ -106,8 +100,8 @@ export interface IMessage {
   _id: string;
   sender: IUser;
   recipient: IUser;
-  product?: string;                 // Product ID context if linked
-  order?: string;                   // Order ID context if linked
+  product?: string; // Product ID context if linked
+  order?: string; // Order ID context if linked
   text: string;
   isQuickReply?: boolean;
   read: boolean;
@@ -125,4 +119,3 @@ export interface INotice {
   repliesCount: number;
   createdAt: Date;
 }
-

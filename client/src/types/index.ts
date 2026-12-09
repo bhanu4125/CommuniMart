@@ -5,6 +5,10 @@ export interface IUser {
   _id: string;
   name: string;
   email: string;
+  isSuspended: boolean;
+  wishlist?: string[];
+  cart?: string[];
+  recentlyViewed?: string[];
   phone: string;
   avatar?: string;
   role: UserRole;
@@ -24,20 +28,10 @@ export interface IUser {
 
 export type ListingMode = 'sell' | 'rent' | 'giveaway';
 export type ItemCondition = 'Brand New' | 'Like New' | 'Good' | 'Fair';
-export type ItemCategory = 
-  | 'Fresh Home Bakes & Meals'
-  | 'Pre-loved Electronics'
-  | 'Home & Furniture'
-  | 'Kids & Toys'
-  | 'Skill Exchange & Services'
-  | 'Garden & Plants'
-  | 'Books & Hobbies'
-  | 'Tools & Utilities';
+export type ItemCategory = string;
 
-export type HandoverOption = 
-  | 'Doorstep Delivery' 
-  | 'Club House / Security Gate Drop-box' 
-  | 'Direct Pickup from Seller Flat';
+export type HandoverOption =
+  'Doorstep Delivery' | 'Club House / Security Gate Drop-box' | 'Direct Pickup from Seller Flat';
 
 export type PaymentMethod = 'direct_upi' | 'cash_on_handover' | 'society_escrow';
 
@@ -63,18 +57,15 @@ export interface IProduct {
   updatedAt: string;
 }
 
-export type OrderStatus = 
-  | 'Requested' 
-  | 'Accepted by Neighbor' 
-  | 'Ready for Handover' 
-  | 'Completed' 
-  | 'Cancelled';
+export type OrderStatus =
+  'Requested' | 'Accepted by Neighbor' | 'Ready for Handover' | 'Completed' | 'Cancelled';
 
 export interface IOrder {
   _id: string;
   product: IProduct;
   buyer: IUser;
   seller: IUser;
+  offer?: string;
   status: OrderStatus;
   paymentMethod: PaymentMethod;
   paymentStatus: 'pending' | 'paid' | 'verified';
@@ -96,6 +87,31 @@ export interface IOrder {
     status: OrderStatus;
     timestamp: string;
     note?: string;
+  }[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type OfferStatus =
+  'pending' | 'accepted' | 'rejected' | 'withdrawn' | 'expired' | 'fulfilled';
+
+export interface IOffer {
+  _id: string;
+  product: IProduct;
+  buyer: IUser;
+  seller: IUser;
+  amount: number;
+  acceptedAmount?: number;
+  status: OfferStatus;
+  lastActor: string;
+  expiresAt: string;
+  order?: string;
+  timeline: {
+    actor: string;
+    action: 'offer' | 'counter' | 'accept' | 'reject' | 'withdraw';
+    amount: number;
+    message?: string;
+    createdAt: string;
   }[];
   createdAt: string;
   updatedAt: string;
@@ -131,3 +147,22 @@ export interface INotice {
   createdAt: string;
 }
 
+export interface INotification {
+  _id: string;
+  actor?: Pick<IUser, '_id' | 'name' | 'avatar'>;
+  type: 'message' | 'order' | 'offer' | 'system';
+  title: string;
+  body: string;
+  resourceType?: 'product' | 'order' | 'offer' | 'chat';
+  resourceId?: string;
+  readAt?: string;
+  createdAt: string;
+}
+
+export interface IBlockedUser {
+  _id: string;
+  name: string;
+  avatar?: string;
+  block: string;
+  flatNumber: string;
+}

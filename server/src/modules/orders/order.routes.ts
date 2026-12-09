@@ -1,17 +1,16 @@
 import { Router } from 'express';
 import { OrderController } from './order.controller';
-import { authenticate } from '../../middleware/auth';
+import { authenticate, requireVerifiedResident } from '../../middleware/auth';
 
 const router = Router();
 
 router.use(authenticate);
 
-router.post('/', OrderController.create);
+router.post('/', requireVerifiedResident, OrderController.create);
 router.get('/my-orders', OrderController.getMyOrders);
 router.get('/:id', OrderController.getById);
-router.patch('/:id/status', OrderController.updateStatus);
-router.patch('/:id/pay', OrderController.confirmPayment);
-router.post('/:id/review', OrderController.submitReview);
+router.patch('/:id/status', requireVerifiedResident, OrderController.updateStatus);
+router.patch('/:id/pay', requireVerifiedResident, OrderController.confirmPayment);
+router.post('/:id/review', requireVerifiedResident, OrderController.submitReview);
 
 export default router;
-

@@ -1,12 +1,11 @@
 import { Router } from 'express';
 import { NoticeController } from './notice.controller';
-import { authenticate } from '../../middleware/auth';
+import { authenticate, requireVerifiedResident } from '../../middleware/auth';
 
 const router = Router();
 
 router.get('/', NoticeController.list);
-router.post('/', authenticate, NoticeController.create);
-router.patch('/:id/resolve', authenticate, NoticeController.toggleResolve);
+router.post('/', authenticate, requireVerifiedResident, NoticeController.create);
+router.patch('/:id/resolve', authenticate, requireVerifiedResident, NoticeController.toggleResolve);
 
 export default router;
-

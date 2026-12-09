@@ -1,22 +1,23 @@
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { 
-  Building2, 
-  ShieldCheck, 
-  Home, 
-  ShieldAlert, 
-  Lock, 
-  Mail, 
-  KeyRound, 
-  User, 
-  Phone, 
-  MapPin, 
-  Sparkles, 
+import {
+  Building2,
+  ShieldCheck,
+  Home,
+  ShieldAlert,
+  Lock,
+  Mail,
+  KeyRound,
+  User,
+  Phone,
+  MapPin,
+  Sparkles,
   ArrowRight,
   Eye,
   EyeOff
 } from 'lucide-react';
 import { useAuthStore } from '../stores/useAuthStore';
+import { authAPI } from '../lib/api';
 import { sounds } from '../lib/sound';
 import { toast } from 'sonner';
 
@@ -29,6 +30,10 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onSuccess, defaultPortal = '
   const { adminLogin, residentLogin, register } = useAuthStore();
   const [activePortal, setActivePortal] = useState<'resident' | 'admin'>(defaultPortal);
   const [isRegisterMode, setIsRegisterMode] = useState(false);
+  const [resetToken, setResetToken] = useState(
+    new URLSearchParams(window.location.search).get('token') || ''
+  );
+  const [isForgotMode, setIsForgotMode] = useState(false);
 
   // Form states
   const [email, setEmail] = useState('');
@@ -38,7 +43,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onSuccess, defaultPortal = '
   const [phone, setPhone] = useState('');
   const [block, setBlock] = useState('Tower A');
   const [flatNumber, setFlatNumber] = useState('');
-  const [verificationCode, setVerificationCode] = useState('COMMUNITY2025');
+  const [verificationCode, setVerificationCode] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const handlePortalSwitch = (portal: 'resident' | 'admin') => {
@@ -68,14 +73,24 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onSuccess, defaultPortal = '
     setIsSubmitting(true);
 
     try {
-      if (isRegisterMode) {
+      if (resetToken) {
+        await authAPI.resetPassword(resetToken, password);
+        window.history.replaceState({}, '', window.location.pathname);
+        setResetToken('');
+        setPassword('');
+        toast.success('Password updated. Please sign in with your new password.');
+      } else if (isForgotMode) {
+        const response = await authAPI.requestPasswordReset(email);
+        toast.success(response.data.message);
+        setIsForgotMode(false);
+      } else if (isRegisterMode) {
         if (!name || !email || !password || !phone || !flatNumber) {
           toast.error('Please fill in all resident details');
           setIsSubmitting(false);
           return;
         }
 
-        await register({
+        const registeredUser = await register({
           name,
           email,
           password,
@@ -83,12 +98,16 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onSuccess, defaultPortal = '
           phase: 'Phase 1 - Green Meadows',
           block,
           flatNumber,
-          verificationCode,
+          verificationCode: verificationCode.trim() || undefined,
           hideFlatNumber: false
         });
 
         sounds.playSuccess();
-        toast.success('Registration successful! Welcome to Green Meadows.');
+        toast.success(
+          registeredUser.verificationStatus === 'verified'
+            ? 'Registration successful! Welcome to Green Meadows.'
+            : 'Registration submitted. Your unit is awaiting neighborhood verification.'
+        );
         onSuccess('resident');
       } else if (activePortal === 'admin') {
         await adminLogin({ email, password });
@@ -170,7 +189,8 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onSuccess, defaultPortal = '
                   Society Admin Login
                 </h3>
                 <p className="text-xs text-zinc-500 max-w-xs mx-auto">
-                  Access committee oversight, resident verification approvals, and society moderation.
+                  Access committee oversight, resident verification approvals, and society
+                  moderation.
                 </p>
               </>
             ) : (
@@ -190,24 +210,28 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onSuccess, defaultPortal = '
             )}
           </div>
 
-          {/* Auto-fill Helper Chips */}
-          <div className="p-3 rounded-2xl bg-zinc-50 dark:bg-zinc-800/50 border border-zinc-200 dark:border-zinc-700 flex items-center justify-between">
-            <div className="text-left">
-              <p className="text-[10px] uppercase font-bold text-zinc-400 tracking-wider">
-                Demo Quick-Fill
-              </p>
-              <p className="text-xs font-semibold text-zinc-700 dark:text-zinc-300">
-                {activePortal === 'admin' ? 'Committee Lead Credentials' : 'Flat Owner Credentials'}
-              </p>
+          {/* Local development-only demo credentials */}
+          {import.meta.env.VITE_DEMO_AUTH_ENABLED === 'true' && (
+            <div className="p-3 rounded-2xl bg-zinc-50 dark:bg-zinc-800/50 border border-zinc-200 dark:border-zinc-700 flex items-center justify-between">
+              <div className="text-left">
+                <p className="text-[10px] uppercase font-bold text-zinc-400 tracking-wider">
+                  Demo Quick-Fill
+                </p>
+                <p className="text-xs font-semibold text-zinc-700 dark:text-zinc-300">
+                  {activePortal === 'admin'
+                    ? 'Committee Lead Credentials'
+                    : 'Flat Owner Credentials'}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={activePortal === 'admin' ? handleAutoFillAdmin : handleAutoFillResident}
+                className="px-3 py-1.5 rounded-xl bg-teal-50 dark:bg-teal-950 hover:bg-teal-100 dark:hover:bg-teal-900 text-teal-700 dark:text-teal-300 font-bold text-xs transition border border-teal-200 dark:border-teal-800"
+              >
+                ⚡ Fill {activePortal === 'admin' ? 'Admin' : 'Resident'}
+              </button>
             </div>
-            <button
-              type="button"
-              onClick={activePortal === 'admin' ? handleAutoFillAdmin : handleAutoFillResident}
-              className="px-3 py-1.5 rounded-xl bg-teal-50 dark:bg-teal-950 hover:bg-teal-100 dark:hover:bg-teal-900 text-teal-700 dark:text-teal-300 font-bold text-xs transition border border-teal-200 dark:border-teal-800"
-            >
-              ⚡ Fill {activePortal === 'admin' ? 'Admin' : 'Resident'}
-            </button>
-          </div>
+          )}
 
           {/* Form */}
           <form onSubmit={handleSubmit} className="space-y-4">
@@ -279,55 +303,84 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onSuccess, defaultPortal = '
                     />
                   </div>
                 </div>
+
+                <div>
+                  <label className="block text-xs font-bold uppercase tracking-wider text-zinc-500 mb-1">
+                    Society Verification Code (optional)
+                  </label>
+                  <div className="relative">
+                    <KeyRound className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-zinc-400" />
+                    <input
+                      type="text"
+                      autoComplete="off"
+                      value={verificationCode}
+                      onChange={(event) => setVerificationCode(event.target.value)}
+                      className="w-full pl-9 pr-3 py-2.5 text-xs rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100"
+                    />
+                  </div>
+                  <p className="text-[10px] text-zinc-500 mt-1">
+                    Without a valid code, an administrator must approve your unit.
+                  </p>
+                </div>
               </>
             )}
 
             {/* Email Field */}
-            <div>
-              <label className="block text-xs font-bold uppercase tracking-wider text-zinc-500 mb-1">
-                {activePortal === 'admin' ? 'Committee Admin Email' : 'Resident Email Address'}
-              </label>
-              <div className="relative">
-                <Mail className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-zinc-400" />
-                <input
-                  type="email"
-                  required
-                  placeholder={
-                    activePortal === 'admin'
-                      ? 'admin@communimart.com or vikram.malhotra@example.com'
-                      : 'priya.sharma@example.com'
-                  }
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  className="w-full pl-9 pr-3 py-2.5 text-xs rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-teal-500"
-                />
+            {!resetToken && (
+              <div>
+                <label className="block text-xs font-bold uppercase tracking-wider text-zinc-500 mb-1">
+                  {activePortal === 'admin' ? 'Committee Admin Email' : 'Resident Email Address'}
+                </label>
+                <div className="relative">
+                  <Mail className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-zinc-400" />
+                  <input
+                    type="email"
+                    required
+                    placeholder={
+                      activePortal === 'admin'
+                        ? 'admin@communimart.com or vikram.malhotra@example.com'
+                        : 'priya.sharma@example.com'
+                    }
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    className="w-full pl-9 pr-3 py-2.5 text-xs rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-teal-500"
+                  />
+                </div>
               </div>
-            </div>
+            )}
 
             {/* Password Field */}
-            <div>
-              <label className="block text-xs font-bold uppercase tracking-wider text-zinc-500 mb-1">
-                Password
-              </label>
-              <div className="relative">
-                <Lock className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-zinc-400" />
-                <input
-                  type={showPassword ? 'text' : 'password'}
-                  required
-                  placeholder="••••••••"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  className="w-full pl-9 pr-10 py-2.5 text-xs rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-teal-500"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-zinc-600"
-                >
-                  {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                </button>
+            {!isForgotMode && (
+              <div>
+                <label className="block text-xs font-bold uppercase tracking-wider text-zinc-500 mb-1">
+                  {resetToken ? 'New password' : 'Password'}
+                </label>
+                <div className="relative">
+                  <Lock className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-zinc-400" />
+                  <input
+                    type={showPassword ? 'text' : 'password'}
+                    required
+                    minLength={isRegisterMode ? 12 : undefined}
+                    placeholder={resetToken ? 'Choose a new password' : '••••••••'}
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    className="w-full pl-9 pr-10 py-2.5 text-xs rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-teal-500"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword(!showPassword)}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-zinc-600"
+                  >
+                    {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  </button>
+                </div>
+                {isRegisterMode && (
+                  <p className="text-[10px] text-zinc-500 mt-1">
+                    Use at least 12 characters with uppercase, lowercase, and a number.
+                  </p>
+                )}
               </div>
-            </div>
+            )}
 
             {/* Submit Button */}
             <button
@@ -341,19 +394,35 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onSuccess, defaultPortal = '
             >
               <span>
                 {isSubmitting
-                  ? 'Authenticating...'
-                  : isRegisterMode
-                  ? 'Complete Unit Registration'
-                  : activePortal === 'admin'
-                  ? 'Enter Committee Admin Dashboard'
-                  : 'Enter Flat Owner Dashboard'}
+                  ? 'Please wait...'
+                  : resetToken
+                    ? 'Update password'
+                    : isForgotMode
+                      ? 'Send reset link'
+                      : isRegisterMode
+                        ? 'Complete Unit Registration'
+                        : activePortal === 'admin'
+                          ? 'Enter Committee Admin Dashboard'
+                          : 'Enter Flat Owner Dashboard'}
               </span>
               <ArrowRight className="w-4 h-4" />
             </button>
           </form>
 
+          {activePortal === 'resident' && !isRegisterMode && !resetToken && (
+            <div className="text-center">
+              <button
+                type="button"
+                onClick={() => setIsForgotMode((current) => !current)}
+                className="text-xs font-bold text-teal-600 dark:text-teal-400 hover:underline"
+              >
+                {isForgotMode ? 'Back to sign in' : 'Forgot your password?'}
+              </button>
+            </div>
+          )}
+
           {/* Toggle between Login and Register for residents */}
-          {activePortal === 'resident' && (
+          {activePortal === 'resident' && !isForgotMode && !resetToken && (
             <div className="text-center pt-2 border-t border-zinc-100 dark:border-zinc-800">
               <button
                 type="button"
@@ -374,4 +443,3 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onSuccess, defaultPortal = '
     </div>
   );
 };
-
