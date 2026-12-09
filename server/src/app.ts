@@ -17,6 +17,7 @@ import { getUploadDirectory } from './modules/products/imageUpload';
 import categoryRoutes from './modules/categories/category.routes';
 import offerRoutes from './modules/offers/offer.routes';
 import notificationRoutes from './modules/notifications/notification.routes';
+import groupBuyRoutes from './modules/groupbuy/groupBuy.routes';
 
 dotenv.config();
 
@@ -60,6 +61,7 @@ app.use('/api/products', productRoutes);
 app.use('/api/categories', categoryRoutes);
 app.use('/api/offers', offerRoutes);
 app.use('/api/notifications', notificationRoutes);
+app.use('/api/group-buys', groupBuyRoutes);
 app.use('/api/orders', orderRoutes);
 app.use('/api/chat', chatRoutes);
 app.use('/api/notices', noticeRoutes);
