@@ -219,6 +219,16 @@ export class ProductService {
     throw new Error('Wishlist changed while being updated; please retry');
   }
 
+  static async clearWishlist(userId: string) {
+    const updated = await User.findByIdAndUpdate(
+      userId,
+      { $set: { wishlist: [] } },
+      { new: true }
+    ).select('wishlist');
+    if (!updated) throw new Error('User not found');
+    return { cleared: true, wishlist: [] as string[] };
+  }
+
   static async listProducts(query: ProductFilterQuery) {
     const parsedQuery = productListQuerySchema.safeParse(query);
     if (!parsedQuery.success) {
