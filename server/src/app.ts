@@ -2,7 +2,7 @@ import express, { Application } from 'express';
 import cors from 'cors';
 import cookieParser from 'cookie-parser';
 import helmet from 'helmet';
-import dotenv from 'dotenv';
+import { env } from './config/env';
 import authRoutes from './modules/auth/auth.routes';
 import productRoutes from './modules/products/product.routes';
 import orderRoutes from './modules/orders/order.routes';
@@ -18,12 +18,10 @@ import categoryRoutes from './modules/categories/category.routes';
 import offerRoutes from './modules/offers/offer.routes';
 import notificationRoutes from './modules/notifications/notification.routes';
 
-dotenv.config();
-
 const app: Application = express();
 app.use(requestLogger);
 
-const clientUrl = process.env.CLIENT_URL || 'http://localhost:5173';
+const clientUrl = env.CLIENT_URL;
 
 app.use(
   helmet({
