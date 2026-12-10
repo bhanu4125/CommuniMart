@@ -12,6 +12,7 @@ import { z } from 'zod';
 export interface ProductFilterQuery {
   search?: string;
   category?: string;
+  categories?: string | string[];
   listingMode?: string;
   block?: string;
   condition?: string;
@@ -22,6 +23,7 @@ export interface ProductFilterQuery {
   communityId?: string;
   sortBy?: 'newest' | 'price_asc' | 'price_desc' | 'popular';
   cursor?: string;
+  page?: string | number;
   limit?: string | number;
 }
 
@@ -51,6 +53,7 @@ export const productListQuerySchema = z
   .object({
     search: z.string().trim().max(100).optional(),
     category: categorySchema.optional(),
+    categories: z.union([z.string().trim().max(300), z.array(categorySchema)]).optional(),
     listingMode: z.enum(['sell', 'rent', 'giveaway', 'all']).optional(),
     block: z.string().trim().max(60).optional(),
     condition: z.union([conditionSchema, z.literal('All')]).optional(),
@@ -67,6 +70,7 @@ export const productListQuerySchema = z
       .optional(),
     sortBy: z.enum(['newest', 'price_asc', 'price_desc', 'popular']).optional(),
     cursor: z.string().max(300).optional(),
+    page: z.union([z.string().regex(/^\d+$/).transform(Number), z.number().int()]).optional(),
     limit: z.union([z.string().regex(/^\d+$/).transform(Number), z.number().int()]).optional()
   })
   .strict();
@@ -239,6 +243,15 @@ export class ProductService {
 
     if (query.category && query.category !== 'All') {
       filter.category = query.category;
+    } else if (query.categories) {
+      const categoryList = (
+        Array.isArray(query.categories) ? query.categories : String(query.categories).split(',')
+      )
+        .map((c) => c.trim())
+        .filter((c) => c && c !== 'All');
+      if (categoryList.length > 0) {
+        filter.category = { $in: categoryList };
+      }
     }
 
     if (query.communityId) {
@@ -291,6 +304,10 @@ export class ProductService {
       throw new ProductQueryError('Product page size must be a positive integer');
     }
     const limit = Math.min(requestedLimit, 100);
+    const page = query.page === undefined ? 1 : Number(query.page);
+    if (!Number.isInteger(page) || page < 1) {
+      throw new ProductQueryError('Product page number must be a positive integer');
+    }
 
     if (query.cursor) {
       let cursor: z.infer<typeof cursorSchema>;
@@ -325,14 +342,18 @@ export class ProductService {
       ];
     }
 
-    const products = await Product.find(filter)
+    const productQuery = Product.find(filter)
       .populate(
         'seller',
         'name email phone avatar block flatNumber hideFlatNumber badges rating ratingCount upiId role'
       )
-      .sort(sort)
-      .limit(limit + 1)
-      .lean();
+      .sort(sort);
+
+    if (!query.cursor && page > 1) {
+      productQuery.skip((page - 1) * limit);
+    }
+
+    const products = await productQuery.limit(limit + 1).lean();
 
     const hasMore = products.length > limit;
     if (hasMore) products.pop();
