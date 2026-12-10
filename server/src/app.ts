@@ -19,6 +19,7 @@ import offerRoutes from './modules/offers/offer.routes';
 import notificationRoutes from './modules/notifications/notification.routes';
 import cartRoutes from './modules/cart/cart.routes';
 import groupBuyRoutes from './modules/groupbuy/groupBuy.routes';
+import reviewRoutes from './modules/reviews/review.routes';
 
 const app: Application = express();
 app.use(requestLogger);
@@ -62,6 +63,7 @@ app.use('/api/offers', offerRoutes);
 app.use('/api/notifications', notificationRoutes);
 app.use('/api/cart', cartRoutes);
 app.use('/api/group-buys', groupBuyRoutes);
+app.use('/api/reviews', reviewRoutes);
 app.use('/api/orders', orderRoutes);
 app.use('/api/chat', chatRoutes);
 app.use('/api/notices', noticeRoutes);
