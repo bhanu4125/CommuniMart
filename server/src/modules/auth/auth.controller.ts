@@ -2,6 +2,7 @@ import { Request, Response } from 'express';
 import { AuthService } from './auth.service';
 import { AuthRequest } from '../../middleware/auth';
 import {
+  addressUpdateSchema,
   loginSchema,
   passwordResetRequestSchema,
   passwordResetSchema,
@@ -217,6 +218,37 @@ export class AuthController {
         return;
       }
       const updated = await AuthService.updateProfile(req.user._id.toString(), input.data);
+      res.json({ success: true, user: updated });
+    } catch (error: any) {
+      res.status(400).json({ success: false, message: error.message });
+    }
+  }
+
+  static async getProfile(req: AuthRequest, res: Response): Promise<void> {
+    try {
+      if (!req.user) {
+        res.status(401).json({ success: false, message: 'Not authenticated' });
+        return;
+      }
+      const user = await AuthService.getProfile(req.user._id.toString());
+      res.json({ success: true, user });
+    } catch (error: any) {
+      res.status(404).json({ success: false, message: error.message });
+    }
+  }
+
+  static async updateAddress(req: AuthRequest, res: Response): Promise<void> {
+    try {
+      if (!req.user) {
+        res.status(401).json({ success: false, message: 'Not authenticated' });
+        return;
+      }
+      const input = addressUpdateSchema.safeParse(req.body);
+      if (!input.success) {
+        res.status(400).json({ success: false, message: input.error.issues[0].message });
+        return;
+      }
+      const updated = await AuthService.updateAddress(req.user._id.toString(), input.data);
       res.json({ success: true, user: updated });
     } catch (error: any) {
       res.status(400).json({ success: false, message: error.message });

@@ -50,6 +50,15 @@ export const profileSchema = z
   .strict()
   .refine((data) => Object.keys(data).length > 0, 'At least one profile field is required');
 
+export const addressUpdateSchema = z
+  .object({
+    phase: z.string().trim().min(1).max(100).optional(),
+    block: z.string().trim().min(1, 'Block or Tower is required').max(60),
+    flatNumber: z.string().trim().min(1, 'Flat or Villa number is required').max(30),
+    hideFlatNumber: z.boolean().optional()
+  })
+  .strict();
+
 export const loginSchema = z.object({
   email: z.string().trim().email().max(254),
   password: z.string().min(1).max(128)
