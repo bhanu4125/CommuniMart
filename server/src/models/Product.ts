@@ -65,6 +65,7 @@ ProductSchema.index({ price: 1 });
 ProductSchema.index({ createdAt: -1 });
 ProductSchema.index({ seller: 1, deletedAt: 1, createdAt: -1 });
 ProductSchema.index({ communityId: 1, category: 1, available: 1 });
+ProductSchema.index({ communityId: 1, category: 1, createdAt: -1 });
 
 ProductSchema.methods.hasSufficientStock = function (quantity: number): boolean {
   return quantity > 0 && this.stock >= quantity && this.available;
