@@ -20,6 +20,15 @@
 
 ## 📐 Architecture & Monorepo Layout
 
+```mermaid
+flowchart LR
+  Client["React 18 + Vite PWA\n(Tailwind, TanStack Query, Zustand)"] -->|"REST + Cookies / JWT"| API["Express.js Modular MVC\n(Helmet, Rate Limit, RBAC)"]
+  Client <-->|"Socket.io Real-Time"| API
+  API -->|"Mongoose ODM"| Mongo[("MongoDB 7")]
+  API -->|"Cache / PubSub"| Redis[("Redis 7")]
+  API -->|"Signed Uploads"| Media["Cloudinary / Local WebP"]
+```
+
 ```text
 /mart
 ├── package.json               # Monorepo scripts (dev, seed, build, start)
@@ -136,3 +145,33 @@ For local development only, enable `DEMO_AUTH_ENABLED=true` and seed the databas
    - _Listings_: Bose QuietComfort 45, LG 4K Monitor
 4. **Sneha Patel** (`Tower A-303`) — **New Resident (Pending Approval)**
    - Test committee approval workflow from Vikram's Admin panel!
+
+### Demo Login Credentials (Local Seed Only)
+
+| Persona         | Role              | Email                    | Password          |
+| --------------- | ----------------- | ------------------------ | ----------------- |
+| Vikram Malhotra | `committee_admin` | `vikram@greenmeadows.in` | `CommuniMart#123` |
+| Priya Sharma    | `verified_seller` | `priya@greenmeadows.in`  | `CommuniMart#123` |
+| Karan Mehra     | `resident`        | `karan@greenmeadows.in`  | `CommuniMart#123` |
+
+---
+
+## 🐳 Docker & Production Deployment Guide
+
+Run the full stack (MongoDB, Redis, Express API, and Nginx-served React PWA) with Docker Compose:
+
+```bash
+docker compose up --build -d
+```
+
+- **Frontend (Nginx)**: `http://localhost:3000`
+- **Backend API**: `http://localhost:5000` (`/health` & `/api/health`)
+- **MongoDB**: `localhost:27017`
+- **Redis**: `localhost:6379`
+
+### Production Checklist
+
+1. Set a strong `JWT_SECRET` (32+ chars) and `JWT_REFRESH_SECRET`.
+2. Disable demo shortcuts (`DEMO_AUTH_ENABLED=false`, `VITE_DEMO_AUTH_ENABLED=false`).
+3. Configure `MONGODB_URI`, `REDIS_URL`, `CORS_ORIGIN`, and `CLOUDINARY_*` (or persistent `UPLOAD_DIR`).
+4. Run `npm run build` and verify `docs/openapi.yml` matches deployed routes.
