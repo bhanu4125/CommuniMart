@@ -1,4 +1,6 @@
 import { Document, Schema, Types, model } from 'mongoose';
+import { Product } from './Product';
+import { User } from './User';
 
 export interface IReviewDocument extends Document {
   order: Types.ObjectId;
@@ -27,5 +29,44 @@ const ReviewSchema = new Schema<IReviewDocument>(
 
 ReviewSchema.index({ product: 1, createdAt: -1 });
 ReviewSchema.index({ seller: 1, createdAt: -1 });
+
+export const recalculateCachedRatings = async (
+  sellerId: Types.ObjectId | string,
+  productId: Types.ObjectId | string
+): Promise<void> => {
+  const [sellerStats] = await Review.aggregate([
+    { $match: { seller: new Types.ObjectId(sellerId.toString()) } },
+    { $group: { _id: '$seller', avgRating: { $avg: '$rating' }, count: { $sum: 1 } } }
+  ]);
+
+  await User.findByIdAndUpdate(sellerId, {
+    $set: {
+      rating: sellerStats ? Number(sellerStats.avgRating.toFixed(2)) : 5.0,
+      ratingCount: sellerStats ? sellerStats.count : 0
+    }
+  });
+
+  const [productStats] = await Review.aggregate([
+    { $match: { product: new Types.ObjectId(productId.toString()) } },
+    { $group: { _id: '$product', avgRating: { $avg: '$rating' }, count: { $sum: 1 } } }
+  ]);
+
+  await Product.findByIdAndUpdate(productId, {
+    $set: {
+      averageRating: productStats ? Number(productStats.avgRating.toFixed(2)) : 0,
+      reviewCount: productStats ? productStats.count : 0
+    }
+  });
+};
+
+ReviewSchema.post('save', async function (doc) {
+  await recalculateCachedRatings(doc.seller, doc.product);
+});
+
+ReviewSchema.post('findOneAndDelete', async function (doc) {
+  if (doc) {
+    await recalculateCachedRatings(doc.seller, doc.product);
+  }
+});
 
 export const Review = model<IReviewDocument>('Review', ReviewSchema);
