@@ -53,6 +53,9 @@ export interface IProduct {
   condition?: ItemCondition;
   images: string[];
   seller: IUser;
+  communityId?: string;
+  stock?: number;
+  lowStockThreshold?: number;
   handoverOptions: HandoverOption[];
   available: boolean;
   block: string; // Seller's block for quick filtering
