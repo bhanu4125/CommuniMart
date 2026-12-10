@@ -3,6 +3,24 @@
 @tailwind utilities;
 
 @layer base {
+  :root {
+    --surface-canvas: #fafafa;
+    --surface-card: #ffffff;
+    --text-ink: #18181b;
+    --text-muted: #71717a;
+    --accent-brand: #0f766e;
+    --accent-honey: #f59e0b;
+  }
+
+  .dark {
+    --surface-canvas: #18181b;
+    --surface-card: #27272a;
+    --text-ink: #fafafa;
+    --text-muted: #a1a1aa;
+    --accent-brand: #14b8a6;
+    --accent-honey: #fbbf24;
+  }
+
   body {
     font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
   }

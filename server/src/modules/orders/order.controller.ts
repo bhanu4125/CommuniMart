@@ -1,5 +1,7 @@
 import { Response } from 'express';
 import { OrderService } from './order.service';
+import { getAvailableDeliverySlots } from './deliverySlots';
+import { verifyRazorpaySignature, verifyStripeSignature } from './paymentWebhook';
 import { AuthRequest } from '../../middleware/auth';
 
 export class OrderController {
@@ -17,6 +19,10 @@ export class OrderController {
     } catch (error: any) {
       res.status(400).json({ success: false, message: error.message });
     }
+  }
+
+  static async getDeliverySlots(_req: AuthRequest, res: Response): Promise<void> {
+    res.json({ success: true, data: getAvailableDeliverySlots() });
   }
 
   static async getMyOrders(req: AuthRequest, res: Response): Promise<void> {
@@ -105,5 +111,39 @@ export class OrderController {
     } catch (error: any) {
       res.status(400).json({ success: false, message: error.message });
     }
+  }
+
+  static async cancel(req: AuthRequest, res: Response): Promise<void> {
+    try {
+      if (!req.user) {
+        res.status(401).json({ success: false, message: 'Authentication required' });
+        return;
+      }
+      const order = await OrderService.cancelOrder(
+        req.user._id.toString(),
+        req.params.id as string,
+        req.body?.reason,
+        req.user.role
+      );
+      res.json({ success: true, data: order });
+    } catch (error: any) {
+      res.status(400).json({ success: false, message: error.message });
+    }
+  }
+
+  static async handlePaymentWebhook(req: AuthRequest, res: Response): Promise<void> {
+    const provider = req.headers['x-stripe-signature'] ? 'stripe' : 'razorpay';
+    const rawBody = JSON.stringify(req.body || {});
+    const isValid =
+      provider === 'stripe'
+        ? verifyStripeSignature(rawBody, String(req.headers['x-stripe-signature'] || ''))
+        : verifyRazorpaySignature(rawBody, String(req.headers['x-razorpay-signature'] || ''));
+
+    if (!isValid) {
+      res.status(401).json({ success: false, message: 'Invalid payment webhook signature' });
+      return;
+    }
+
+    res.json({ success: true, provider, verified: true });
   }
 }

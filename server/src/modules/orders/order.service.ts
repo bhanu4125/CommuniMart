@@ -379,4 +379,54 @@ export class OrderService {
 
     return orders;
   }
+
+  static async cancelOrder(userId: string, orderId: string, reason?: string, userRole?: string) {
+    const order = await Order.findById(orderId);
+    if (!order) throw new Error('Order not found');
+
+    const isBuyer = order.buyer.toString() === userId;
+    const isSeller = order.seller.toString() === userId;
+    const isAdmin = userRole === 'committee_admin';
+
+    if (!isBuyer && !isSeller && !isAdmin) {
+      throw new Error('Unauthorized to cancel this order');
+    }
+
+    if (order.status === 'Completed' || order.status === 'Cancelled') {
+      throw new Error(`Order cannot be cancelled once ${order.status}`);
+    }
+
+    const cancelled = await Order.findOneAndUpdate(
+      {
+        _id: orderId,
+        status: { $in: ['Requested', 'Accepted by Neighbor', 'Ready for Handover'] }
+      },
+      {
+        $set: { status: 'Cancelled' },
+        $push: {
+          timeline: {
+            status: 'Cancelled',
+            timestamp: new Date(),
+            note: reason?.trim() || 'Order cancelled by participant'
+          }
+        }
+      },
+      { new: true }
+    );
+
+    if (!cancelled) {
+      throw new Error('Order status changed concurrently and could not be cancelled');
+    }
+
+    const restoreQty = Math.max(1, (order as any).quantity ?? 1);
+    await Product.findOneAndUpdate(
+      { _id: order.product, deletedAt: null, status: { $nin: ['sold', 'archived'] } },
+      {
+        $set: { available: true, status: 'active' },
+        $inc: { stock: restoreQty }
+      }
+    );
+
+    return cancelled;
+  }
 }

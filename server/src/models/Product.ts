@@ -1,8 +1,15 @@
 import mongoose, { Schema, Document } from 'mongoose';
 import { IProduct } from '../types';
 
-export interface IProductDocument extends Omit<IProduct, '_id' | 'seller'>, Document {
+export interface IProductDocument
+  extends Omit<IProduct, '_id' | 'seller' | 'communityId'>, Document {
   seller: mongoose.Types.ObjectId;
+  communityId?: mongoose.Types.ObjectId;
+  stock: number;
+  lowStockThreshold: number;
+  averageRating?: number;
+  reviewCount?: number;
+  hasSufficientStock(quantity: number): boolean;
 }
 
 const ProductSchema = new Schema<IProductDocument>(
@@ -24,6 +31,9 @@ const ProductSchema = new Schema<IProductDocument>(
     },
     images: { type: [String], default: [] },
     seller: { type: Schema.Types.ObjectId, ref: 'User', required: true },
+    communityId: { type: Schema.Types.ObjectId, ref: 'Community', index: true },
+    stock: { type: Number, default: 1, min: 0 },
+    lowStockThreshold: { type: Number, default: 2, min: 0 },
     handoverOptions: {
       type: [String],
       default: [
@@ -42,6 +52,8 @@ const ProductSchema = new Schema<IProductDocument>(
     block: { type: String, required: true },
     tags: { type: [String], default: [] },
     views: { type: Number, default: 0 },
+    averageRating: { type: Number, default: 0, min: 0, max: 5 },
+    reviewCount: { type: Number, default: 0, min: 0 },
     featured: { type: Boolean, default: false }
   },
   { timestamps: true }
@@ -54,5 +66,11 @@ ProductSchema.index({ block: 1 });
 ProductSchema.index({ price: 1 });
 ProductSchema.index({ createdAt: -1 });
 ProductSchema.index({ seller: 1, deletedAt: 1, createdAt: -1 });
+ProductSchema.index({ communityId: 1, category: 1, available: 1 });
+ProductSchema.index({ communityId: 1, category: 1, createdAt: -1 });
+
+ProductSchema.methods.hasSufficientStock = function (quantity: number): boolean {
+  return quantity > 0 && this.stock >= quantity && this.available;
+};
 
 export const Product = mongoose.model<IProductDocument>('Product', ProductSchema);

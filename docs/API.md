@@ -118,3 +118,29 @@ session.
 | ------ | -------------- | -------------------------------------- | -------- |
 | GET    | `/api/notices` | List active society notice board posts | Public   |
 | POST   | `/api/notices` | Post new flash sale or request         | Resident |
+
+## 9. Cart & Checkout (`/api/cart`)
+
+| Method | Endpoint               | Description                                 | Access  |
+| ------ | ---------------------- | ------------------------------------------- | ------- |
+| GET    | `/api/cart`            | Fetch persistent cart & recalculated totals | Private |
+| POST   | `/api/cart`            | Add product to community cart               | Private |
+| PATCH  | `/api/cart/:productId` | Update quantity with stock validation       | Private |
+| DELETE | `/api/cart/:productId` | Remove product from cart                    | Private |
+
+## 10. Group Buys & Reviews (`/api/groupbuys`, `/api/reviews`)
+
+| Method | Endpoint                  | Description                                 | Access   |
+| ------ | ------------------------- | ------------------------------------------- | -------- |
+| GET    | `/api/groupbuys`          | List active apartment-wide group-buy pools  | Public   |
+| POST   | `/api/groupbuys`          | Create bulk discount campaign               | Seller   |
+| POST   | `/api/groupbuys/:id/join` | Join pool and unlock tier pricing           | Resident |
+| POST   | `/api/reviews`            | Submit verified-buyer product/seller review | Resident |
+
+## 11. Delivery Slots, Quick Inquiries & Payment Webhooks
+
+| Method | Endpoint                     | Description                                  | Access   |
+| ------ | ---------------------------- | -------------------------------------------- | -------- |
+| GET    | `/api/orders/delivery-slots` | List Morning/Evening community delivery runs | Public   |
+| POST   | `/api/inquiries`             | Send buyer-to-seller quick inquiry           | Resident |
+| POST   | `/api/payments/webhook`      | Verify Razorpay/Stripe payment webhook       | Webhook  |

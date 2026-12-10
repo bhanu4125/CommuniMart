@@ -15,3 +15,10 @@ export const errorHandler = (err: any, req: Request, res: Response, _next: NextF
     ...(process.env.NODE_ENV === 'development' && { stack: err.stack })
   });
 };
+
+export const notFoundHandler = (req: Request, res: Response): void => {
+  res.status(404).json({
+    success: false,
+    message: `Route not found: ${req.method} ${req.originalUrl}`
+  });
+};

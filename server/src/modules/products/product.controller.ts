@@ -1,7 +1,11 @@
 import { Request, Response } from 'express';
 import { ProductQueryError, ProductService } from './product.service';
 import { AuthRequest } from '../../middleware/auth';
-import { ImageUploadValidationError, saveListingImage } from './imageUpload';
+import {
+  generateSignedUploadParams,
+  ImageUploadValidationError,
+  saveListingImage
+} from './imageUpload';
 import multer from 'multer';
 
 export class ProductController {
@@ -95,6 +99,19 @@ export class ProductController {
     }
   }
 
+  static async getSignedUploadUrl(req: AuthRequest, res: Response): Promise<void> {
+    if (!req.user) {
+      res.status(401).json({ success: false, message: 'Authentication required' });
+      return;
+    }
+    const { folder, publicId } = req.body || {};
+    const signed = generateSignedUploadParams({
+      folder: typeof folder === 'string' ? folder : undefined,
+      publicId: typeof publicId === 'string' ? publicId : undefined
+    });
+    res.json({ success: true, data: signed });
+  }
+
   static async getWishlist(req: AuthRequest, res: Response): Promise<void> {
     try {
       if (!req.user) {
@@ -102,9 +119,27 @@ export class ProductController {
         return;
       }
       const products = await ProductService.getWishlist(req.user._id.toString());
-      res.json({ success: true, count: products.length, data: products });
+      res.json({
+        success: true,
+        count: products.length,
+        data: products,
+        ids: products.map((item: any) => item._id?.toString())
+      });
     } catch (error: any) {
       res.status(500).json({ success: false, message: error.message });
+    }
+  }
+
+  static async clearWishlist(req: AuthRequest, res: Response): Promise<void> {
+    try {
+      if (!req.user) {
+        res.status(401).json({ success: false, message: 'Authentication required' });
+        return;
+      }
+      const result = await ProductService.clearWishlist(req.user._id.toString());
+      res.json({ success: true, data: result });
+    } catch (error: any) {
+      res.status(400).json({ success: false, message: error.message });
     }
   }
 
@@ -206,6 +241,17 @@ export class ProductController {
       res.json({ success: true, data: product });
     } catch (error: any) {
       res.status(400).json({ success: false, message: error.message });
+    }
+  }
+
+  static async listNeighborhoodSellers(req: Request, res: Response): Promise<void> {
+    try {
+      const block = typeof req.query.block === 'string' ? req.query.block : undefined;
+      const category = typeof req.query.category === 'string' ? req.query.category : undefined;
+      const sellers = await ProductService.listNeighborhoodSellers({ block, category });
+      res.json({ success: true, count: sellers.length, data: sellers });
+    } catch (error: any) {
+      res.status(500).json({ success: false, message: error.message });
     }
   }
 }

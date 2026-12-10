@@ -12,6 +12,7 @@ import { z } from 'zod';
 export interface ProductFilterQuery {
   search?: string;
   category?: string;
+  categories?: string | string[];
   listingMode?: string;
   block?: string;
   condition?: string;
@@ -19,8 +20,10 @@ export interface ProductFilterQuery {
   minPrice?: string | number;
   maxPrice?: string | number;
   sellerId?: string;
+  communityId?: string;
   sortBy?: 'newest' | 'price_asc' | 'price_desc' | 'popular';
   cursor?: string;
+  page?: string | number;
   limit?: string | number;
 }
 
@@ -50,6 +53,7 @@ export const productListQuerySchema = z
   .object({
     search: z.string().trim().max(100).optional(),
     category: categorySchema.optional(),
+    categories: z.union([z.string().trim().max(300), z.array(categorySchema)]).optional(),
     listingMode: z.enum(['sell', 'rent', 'giveaway', 'all']).optional(),
     block: z.string().trim().max(60).optional(),
     condition: z.union([conditionSchema, z.literal('All')]).optional(),
@@ -60,8 +64,13 @@ export const productListQuerySchema = z
       .string()
       .regex(/^[a-f\d]{24}$/i)
       .optional(),
+    communityId: z
+      .string()
+      .regex(/^[a-f\d]{24}$/i, 'Invalid communityId')
+      .optional(),
     sortBy: z.enum(['newest', 'price_asc', 'price_desc', 'popular']).optional(),
     cursor: z.string().max(300).optional(),
+    page: z.union([z.string().regex(/^\d+$/).transform(Number), z.number().int()]).optional(),
     limit: z.union([z.string().regex(/^\d+$/).transform(Number), z.number().int()]).optional()
   })
   .strict();
@@ -210,6 +219,16 @@ export class ProductService {
     throw new Error('Wishlist changed while being updated; please retry');
   }
 
+  static async clearWishlist(userId: string) {
+    const updated = await User.findByIdAndUpdate(
+      userId,
+      { $set: { wishlist: [] } },
+      { new: true }
+    ).select('wishlist');
+    if (!updated) throw new Error('User not found');
+    return { cleared: true, wishlist: [] as string[] };
+  }
+
   static async listProducts(query: ProductFilterQuery) {
     const parsedQuery = productListQuerySchema.safeParse(query);
     if (!parsedQuery.success) {
@@ -234,6 +253,19 @@ export class ProductService {
 
     if (query.category && query.category !== 'All') {
       filter.category = query.category;
+    } else if (query.categories) {
+      const categoryList = (
+        Array.isArray(query.categories) ? query.categories : String(query.categories).split(',')
+      )
+        .map((c) => c.trim())
+        .filter((c) => c && c !== 'All');
+      if (categoryList.length > 0) {
+        filter.category = { $in: categoryList };
+      }
+    }
+
+    if (query.communityId) {
+      filter.communityId = query.communityId;
     }
 
     if (query.listingMode && query.listingMode !== 'all') {
@@ -268,20 +300,29 @@ export class ProductService {
       if (maxPrice !== undefined) filter.price.$lte = maxPrice;
     }
 
+    let hasTextSearch = false;
     if (query.search && query.search.trim()) {
+      hasTextSearch = true;
       filter.$text = { $search: query.search.trim().slice(0, 100) };
     }
 
     const sortDefinition = sortFields[query.sortBy as keyof typeof sortFields] || sortFields.newest;
-    const sort: Record<string, 1 | -1> = {
-      [sortDefinition.field]: sortDefinition.direction,
-      _id: -1
-    };
+    const sort: Record<string, any> =
+      hasTextSearch && !query.sortBy
+        ? { score: { $meta: 'textScore' }, createdAt: -1, _id: -1 }
+        : {
+            [sortDefinition.field]: sortDefinition.direction,
+            _id: -1
+          };
     const requestedLimit = query.limit === undefined ? 24 : Number(query.limit);
     if (!Number.isInteger(requestedLimit) || requestedLimit < 1) {
       throw new ProductQueryError('Product page size must be a positive integer');
     }
     const limit = Math.min(requestedLimit, 100);
+    const page = query.page === undefined ? 1 : Number(query.page);
+    if (!Number.isInteger(page) || page < 1) {
+      throw new ProductQueryError('Product page number must be a positive integer');
+    }
 
     if (query.cursor) {
       let cursor: z.infer<typeof cursorSchema>;
@@ -316,14 +357,21 @@ export class ProductService {
       ];
     }
 
-    const products = await Product.find(filter)
+    const productQuery = Product.find(
+      filter,
+      hasTextSearch ? { score: { $meta: 'textScore' } } : undefined
+    )
       .populate(
         'seller',
         'name email phone avatar block flatNumber hideFlatNumber badges rating ratingCount upiId role'
       )
-      .sort(sort)
-      .limit(limit + 1)
-      .lean();
+      .sort(sort);
+
+    if (!query.cursor && page > 1) {
+      productQuery.skip((page - 1) * limit);
+    }
+
+    const products = await productQuery.limit(limit + 1).lean();
 
     const hasMore = products.length > limit;
     if (hasMore) products.pop();
@@ -481,5 +529,73 @@ export class ProductService {
     await product.save();
 
     return product;
+  }
+
+  static async listNeighborhoodSellers(filters?: { block?: string; category?: string }) {
+    const match: Record<string, unknown> = {
+      deletedAt: null,
+      available: true,
+      status: { $nin: ['archived', 'sold', 'draft'] }
+    };
+
+    if (filters?.block && filters.block !== 'All') {
+      match.block = filters.block;
+    }
+    if (filters?.category && filters.category !== 'All') {
+      match.category = filters.category;
+    }
+
+    const aggregated = await Product.aggregate([
+      { $match: match },
+      {
+        $group: {
+          _id: '$seller',
+          activeListingsCount: { $sum: 1 },
+          categories: { $addToSet: '$category' },
+          totalViews: { $sum: '$views' }
+        }
+      },
+      { $sort: { activeListingsCount: -1, totalViews: -1 } },
+      { $limit: 50 },
+      {
+        $lookup: {
+          from: 'users',
+          localField: '_id',
+          foreignField: '_id',
+          as: 'seller'
+        }
+      },
+      { $unwind: '$seller' },
+      {
+        $match: {
+          'seller.isSuspended': { $ne: true }
+        }
+      },
+      {
+        $project: {
+          _id: '$seller._id',
+          name: '$seller.name',
+          avatar: '$seller.avatar',
+          block: '$seller.block',
+          flatNumber: '$seller.flatNumber',
+          hideFlatNumber: '$seller.hideFlatNumber',
+          badges: '$seller.badges',
+          rating: '$seller.rating',
+          ratingCount: '$seller.ratingCount',
+          role: '$seller.role',
+          bio: '$seller.bio',
+          activeListingsCount: 1,
+          categories: 1,
+          totalViews: 1
+        }
+      }
+    ]);
+
+    return aggregated.map((entry: any) => ({
+      ...entry,
+      flatNumber: entry.hideFlatNumber
+        ? 'Masked for Privacy (Revealed after order)'
+        : entry.flatNumber
+    }));
   }
 }
