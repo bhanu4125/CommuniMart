@@ -1,5 +1,7 @@
 import { Request, Response } from 'express';
 import { AuthRequest } from '../../middleware/auth';
+import { GroupBuy } from '../../models/GroupBuy';
+import { evaluateGroupBuyPricing } from './tierPricing';
 import { createGroupBuySchema, GroupBuyService, joinGroupBuySchema } from './groupBuy.service';
 
 export class GroupBuyController {
@@ -49,6 +51,25 @@ export class GroupBuyController {
         parsed.data.units
       );
       res.json({ success: true, data: pool });
+    } catch (error: any) {
+      res.status(400).json({ success: false, message: error.message });
+    }
+  }
+
+  static async getPricing(req: Request, res: Response): Promise<void> {
+    try {
+      const pool = await GroupBuy.findById(req.params.id).lean();
+      if (!pool) {
+        res.status(404).json({ success: false, message: 'Group-buy pool not found' });
+        return;
+      }
+      const pricing = evaluateGroupBuyPricing({
+        basePrice: pool.basePrice,
+        currentUnits: pool.currentUnits,
+        targetUnits: pool.targetUnits,
+        tiers: pool.tiers
+      });
+      res.json({ success: true, data: pricing });
     } catch (error: any) {
       res.status(400).json({ success: false, message: error.message });
     }
