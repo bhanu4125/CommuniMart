@@ -54,5 +54,6 @@ ProductSchema.index({ block: 1 });
 ProductSchema.index({ price: 1 });
 ProductSchema.index({ createdAt: -1 });
 ProductSchema.index({ seller: 1, deletedAt: 1, createdAt: -1 });
+ProductSchema.index({ communityId: 1, category: 1, createdAt: -1 });
 
 export const Product = mongoose.model<IProductDocument>('Product', ProductSchema);
