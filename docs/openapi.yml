@@ -394,6 +394,103 @@ paths:
       responses:
         '200':
           description: Resident unblocked.
+  /api/cart:
+    get:
+      summary: Retrieve authenticated resident cart with recalculated totals
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Persistent cart items and subtotal breakdown.
+    post:
+      summary: Add item to persistent community cart
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Updated cart.
+  /api/cart/{productId}:
+    patch:
+      summary: Update cart item quantity with server-side stock check
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: productId
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Quantity updated.
+    delete:
+      summary: Remove item from cart
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: productId
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Item removed.
+  /api/groupbuys:
+    get:
+      summary: List active apartment-wide group-buy pools
+      responses:
+        '200':
+          description: Active group-buy campaigns.
+    post:
+      summary: Create a new group-buy campaign
+      security:
+        - bearerAuth: []
+      responses:
+        '201':
+          description: Group-buy campaign created.
+  /api/groupbuys/{id}/join:
+    post:
+      summary: Join a group-buy pool and evaluate tier-pricing unlock
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Joined group-buy pool.
+  /api/reviews:
+    post:
+      summary: Submit a verified-buyer rating and review
+      security:
+        - bearerAuth: []
+      responses:
+        '201':
+          description: Review saved and seller average rating updated.
+  /api/orders/delivery-slots:
+    get:
+      summary: List available Morning and Evening community delivery slots
+      responses:
+        '200':
+          description: Delivery slot availability.
+  /api/payments/webhook:
+    post:
+      summary: Verify Razorpay/Stripe payment webhook signature
+      responses:
+        '200':
+          description: Webhook verified and order payment updated.
+  /api/inquiries:
+    post:
+      summary: Send quick buyer-to-neighbor-seller inquiry message
+      security:
+        - bearerAuth: []
+      responses:
+        '201':
+          description: Inquiry delivered.
 components:
   securitySchemes:
     bearerAuth:
