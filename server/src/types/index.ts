@@ -1,4 +1,4 @@
-export type UserRole = 'resident' | 'verified_seller' | 'committee_admin';
+export type UserRole = 'resident' | 'verified_seller' | 'committee_admin' | 'delivery';
 
 export type VerificationStatus = 'pending' | 'verified' | 'rejected';
 
@@ -14,12 +14,16 @@ export interface IUser {
   phone: string;
   avatar?: string;
   role: UserRole;
+  communityId?: string;
   phase: string; // e.g. "Phase 1 - Green Meadows"
   block: string; // e.g. "Tower A", "Tower B", "Villa Grove"
   flatNumber: string; // e.g. "A-402", "B-101", "V-12"
   hideFlatNumber: boolean; // Privacy toggle: mask flat publicly until order
   verificationStatus: VerificationStatus;
   verificationCode?: string;
+  tokenVersion?: number;
+  isActive?: boolean;
+  lastLoginAt?: Date;
   badges: string[]; // e.g. "Punctual Neighbor", "Trusted Baker", "Prompt Handover"
   rating: number;
   ratingCount: number;
