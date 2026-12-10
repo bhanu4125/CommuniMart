@@ -10,7 +10,7 @@ import chatRoutes from './modules/chat/chat.routes';
 import noticeRoutes from './modules/notices/notice.routes';
 import adminRoutes from './modules/admin/admin.routes';
 import { healthCheckHandler } from './modules/health';
-import { errorHandler } from './middleware/errorHandler';
+import { errorHandler, notFoundHandler } from './middleware/errorHandler';
 import { requestLogger } from './middleware/requestLogger';
 import { apiLimiter } from './middleware/rateLimiter';
 import { getUploadDirectory } from './modules/products/imageUpload';
@@ -65,6 +65,7 @@ app.use('/api/admin', adminRoutes);
 app.get('/api/health', healthCheckHandler);
 app.get('/health', healthCheckHandler);
 
+app.use(notFoundHandler);
 app.use(errorHandler);
 
 export default app;
