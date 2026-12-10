@@ -19,6 +19,7 @@ export interface ProductFilterQuery {
   minPrice?: string | number;
   maxPrice?: string | number;
   sellerId?: string;
+  communityId?: string;
   sortBy?: 'newest' | 'price_asc' | 'price_desc' | 'popular';
   cursor?: string;
   limit?: string | number;
@@ -59,6 +60,10 @@ export const productListQuerySchema = z
     sellerId: z
       .string()
       .regex(/^[a-f\d]{24}$/i)
+      .optional(),
+    communityId: z
+      .string()
+      .regex(/^[a-f\d]{24}$/i, 'Invalid communityId')
       .optional(),
     sortBy: z.enum(['newest', 'price_asc', 'price_desc', 'popular']).optional(),
     cursor: z.string().max(300).optional(),
@@ -234,6 +239,10 @@ export class ProductService {
 
     if (query.category && query.category !== 'All') {
       filter.category = query.category;
+    }
+
+    if (query.communityId) {
+      filter.communityId = query.communityId;
     }
 
     if (query.listingMode && query.listingMode !== 'all') {
