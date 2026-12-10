@@ -7,6 +7,8 @@ export interface IProductDocument
   communityId?: mongoose.Types.ObjectId;
   stock: number;
   lowStockThreshold: number;
+  averageRating?: number;
+  reviewCount?: number;
   hasSufficientStock(quantity: number): boolean;
 }
 

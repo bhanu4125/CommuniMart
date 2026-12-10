@@ -63,7 +63,6 @@ const UserSchema = new Schema<IUserDocument>(
       default: 'pending'
     },
     verificationCode: { type: String, select: false },
-    tokenVersion: { type: Number, default: 0 },
     isActive: { type: Boolean, default: true },
     lastLoginAt: { type: Date },
     badges: { type: [String], default: ['Verified Resident'] },

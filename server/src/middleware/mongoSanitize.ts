@@ -1,13 +1,30 @@
 import { NextFunction, Request, Response } from 'express';
-import mongoSanitize from 'express-mongo-sanitize';
+
+function stripDangerousKeys(obj: Record<string, unknown>): Record<string, unknown> {
+  for (const key of Object.keys(obj)) {
+    if (key.startsWith('$') || key.includes('.')) {
+      const safeKey = key.replace(/^\$+/, '_').replace(/\./g, '_');
+      obj[safeKey] = obj[key];
+      delete obj[key];
+      const value = obj[safeKey];
+      if (value && typeof value === 'object' && !Array.isArray(value)) {
+        stripDangerousKeys(value as Record<string, unknown>);
+      }
+    } else {
+      const value = obj[key];
+      if (value && typeof value === 'object' && !Array.isArray(value)) {
+        stripDangerousKeys(value as Record<string, unknown>);
+      }
+    }
+  }
+  return obj;
+}
 
 export const sanitizePayload = <T>(payload: T): T => {
-  if (!payload || typeof payload !== 'object') {
+  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
     return payload;
   }
-  return mongoSanitize.sanitize(payload as Record<string, unknown>, {
-    replaceWith: '_'
-  }) as T;
+  return stripDangerousKeys(payload as Record<string, unknown>) as T;
 };
 
 export const mongoSanitizeMiddleware = (req: Request, _res: Response, next: NextFunction): void => {
