@@ -6,6 +6,7 @@ import { listingImageUpload } from './imageUpload';
 const router = Router();
 
 router.get('/', ProductController.list);
+router.get('/sellers', ProductController.listNeighborhoodSellers);
 router.get('/wishlist', authenticate, ProductController.getWishlist);
 router.get('/cart', authenticate, ProductController.getCart);
 router.get('/recently-viewed', authenticate, ProductController.getRecentlyViewed);
