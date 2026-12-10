@@ -290,15 +290,20 @@ export class ProductService {
       if (maxPrice !== undefined) filter.price.$lte = maxPrice;
     }
 
+    let hasTextSearch = false;
     if (query.search && query.search.trim()) {
+      hasTextSearch = true;
       filter.$text = { $search: query.search.trim().slice(0, 100) };
     }
 
     const sortDefinition = sortFields[query.sortBy as keyof typeof sortFields] || sortFields.newest;
-    const sort: Record<string, 1 | -1> = {
-      [sortDefinition.field]: sortDefinition.direction,
-      _id: -1
-    };
+    const sort: Record<string, any> =
+      hasTextSearch && !query.sortBy
+        ? { score: { $meta: 'textScore' }, createdAt: -1, _id: -1 }
+        : {
+            [sortDefinition.field]: sortDefinition.direction,
+            _id: -1
+          };
     const requestedLimit = query.limit === undefined ? 24 : Number(query.limit);
     if (!Number.isInteger(requestedLimit) || requestedLimit < 1) {
       throw new ProductQueryError('Product page size must be a positive integer');
@@ -342,7 +347,10 @@ export class ProductService {
       ];
     }
 
-    const productQuery = Product.find(filter)
+    const productQuery = Product.find(
+      filter,
+      hasTextSearch ? { score: { $meta: 'textScore' } } : undefined
+    )
       .populate(
         'seller',
         'name email phone avatar block flatNumber hideFlatNumber badges rating ratingCount upiId role'
