@@ -4,6 +4,8 @@ import { authenticate, requireVerifiedResident } from '../../middleware/auth';
 
 const router = Router();
 
+router.post('/payments/webhook', OrderController.handlePaymentWebhook);
+
 router.use(authenticate);
 
 router.post('/', requireVerifiedResident, OrderController.create);
